@@ -202,3 +202,11 @@ end $$;
 -- 4. (선택) 실시간 반영 : 가족이 입력하면 내 화면에도 바로 뜨게
 -- ---------------------------------------------------------------------
 alter publication supabase_realtime add table transactions;
+
+-- ---------------------------------------------------------------------
+-- 5. 앱(로그인한 사용자)에 표 사용 권한 부여
+--   새 Supabase 프로젝트는 SQL Editor 로 만든 표에 권한을 자동으로 주지 않는 경우가 있어 명시합니다.
+--   실제로 볼 수 있는 행은 위의 RLS 정책이 제한합니다.
+-- ---------------------------------------------------------------------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;

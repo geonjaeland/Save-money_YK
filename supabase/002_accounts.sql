@@ -38,3 +38,6 @@ from accounts a;
 
 create index if not exists transactions_account_idx on transactions (account_id);
 create index if not exists transactions_to_account_idx on transactions (to_account_id);
+
+-- 잔액 뷰 사용 권한 (RLS 는 security_invoker 로 그대로 적용)
+grant select on account_balances to authenticated;
