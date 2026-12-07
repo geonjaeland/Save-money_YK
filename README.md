@@ -19,7 +19,8 @@ Save money_YK/
 └─ app/
    ├─ layout.tsx, globals.css, nav.tsx
    ├─ realtime.tsx              # 가족이 입력하면 화면 자동 새로고침
-   ├─ login/page.tsx            # 이메일 로그인/회원가입
+   ├─ login/page.tsx            # 구글 자동 로그인 + 이메일 로그인/회원가입
+   ├─ auth/callback/route.ts    # 구글 로그인 후 세션 만들기
    ├─ onboarding/page.tsx       # 새 가계부 만들기 / 초대 코드로 참여
    ├─ page.tsx                  # 홈: 월 요약 + 예산 진행률 + 날짜별 내역 (누가 썼는지 표시)
    ├─ new/                      # 내역 추가 (지출/수입/이체)
@@ -113,3 +114,20 @@ GitHub 에 올린 뒤 Vercel 에서 Import 하고, 환경변수 두 개만 넣�
 - PWA: 홈 화면에 앱처럼 설치
 - 반복 내역 (월세, 구독료 자동 입력)
 - CSV 내보내기
+
+## 구글 자동 로그인
+
+Supabase 에 구글 로그인을 켜 두면 `/login` 이 자동으로 구글로 넘어갑니다.
+브라우저에 구글 계정이 로그인돼 있고 한 번 허용했다면 클릭 없이 바로 들어옵니다.
+(로그아웃 직후에는 자동으로 넘기지 않습니다. 구글이 꺼져 있으면 이메일 로그인 화면이 나옵니다.)
+
+1. **Google Cloud Console** → APIs & Services → **OAuth 동의 화면** 설정 후 → **사용자 인증 정보 → OAuth 클라이언트 ID**
+   - 애플리케이션 유형: **웹 애플리케이션**
+   - 승인된 리디렉션 URI: `https://<프로젝트ID>.supabase.co/auth/v1/callback`
+2. **Supabase** → Authentication → **Sign In / Providers → Google** 켜고 클라이언트 ID·보안 비밀 붙여넣기
+3. **Supabase** → Authentication → **URL Configuration**
+   - Site URL: 배포 주소 (예: `https://save-money-yk.vercel.app`)
+   - Redirect URLs: `https://save-money-yk.vercel.app/auth/callback`, `http://localhost:3000/auth/callback`
+4. 구글 계정 이메일을 `allowed_emails` 에 넣기 (가입 제한 때문에, 목록에 없는 구글 계정은 거부됩니다)
+
+> 이 저장소는 공개라서 가족 이메일을 코드에 적지 않습니다. 허용 이메일은 Supabase DB 에만 둡니다.

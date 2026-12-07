@@ -29,16 +29,18 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  const path = request.nextUrl.pathname;
+  const onLogin = path.startsWith("/login");
+  const onAuthCallback = path.startsWith("/auth/"); // 구글 로그인 후 돌아오는 곳 (아직 로그인 전이어도 열려 있어야 함)
+
   // 개발용 자동 로그인: `npm run dev` 일 때만 동작 (Vercel 배포본은 NODE_ENV=production 이라 절대 동작 안 함)
-  if (!user && DEV_AUTO_LOGIN) {
+  if (!user && DEV_AUTO_LOGIN && !onAuthCallback) {
     const { data, error } = await supabase.auth.signInWithPassword(DEV_AUTO_LOGIN);
     if (error) console.warn(`[개발용 자동 로그인 실패] ${DEV_AUTO_LOGIN.email}: ${error.message}`);
     user = data.user;
   }
 
-  const onLogin = request.nextUrl.pathname.startsWith("/login");
-
-  if (!user && !onLogin) {
+  if (!user && !onLogin && !onAuthCallback) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);

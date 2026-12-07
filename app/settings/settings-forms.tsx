@@ -153,7 +153,7 @@ export function LogoutButton() {
       onClick={async () => {
         setPending(true);
         await createClient().auth.signOut();
-        router.replace("/login");
+        router.replace("/login?manual=1"); // 로그아웃 직후엔 구글 자동 로그인 안 함
         router.refresh();
       }}
     >
