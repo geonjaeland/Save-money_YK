@@ -12,26 +12,19 @@ export async function loadBudgets(
   householdId: string,
   monthStart: string
 ): Promise<BudgetInfo> {
-  const { data: latest } = await supabase
+  // 쿼리 한 번: 이 달 이전 예산을 최신 달부터 가져와서, 가장 최근 달 것만 씁니다.
+  const { data } = await supabase
     .from("budgets")
-    .select("month")
+    .select("month, category_id, amount")
     .eq("household_id", householdId)
     .lte("month", monthStart)
     .order("month", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .limit(300);
 
-  const empty: BudgetInfo = { month: null, total: null, byCategory: new Map() };
-  if (!latest) return empty;
-
-  const { data } = await supabase
-    .from("budgets")
-    .select("category_id, amount")
-    .eq("household_id", householdId)
-    .eq("month", latest.month);
-
-  const info: BudgetInfo = { month: latest.month as string, total: null, byCategory: new Map() };
+  const latestMonth = (data?.[0]?.month as string | undefined) ?? null;
+  const info: BudgetInfo = { month: latestMonth, total: null, byCategory: new Map() };
   for (const b of data ?? []) {
+    if (b.month !== latestMonth) break;
     if (b.category_id) info.byCategory.set(b.category_id as string, Number(b.amount));
     else info.total = Number(b.amount);
   }

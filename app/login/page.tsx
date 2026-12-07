@@ -16,16 +16,31 @@ function friendlyError(message: string) {
 }
 
 // Supabase 에 구글 로그인이 켜져 있는지 확인 (공개 설정 API)
-async function googleEnabled() {
+//   결과를 브라우저에 기억해 두고, 다음부터는 기다리지 않고 바로 구글로 넘어갑니다 (확인은 뒤에서 다시 해서 갱신).
+const GOOGLE_CACHE_KEY = "googleLoginEnabled";
+
+async function fetchGoogleEnabled() {
   try {
     const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, {
       headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_KEY! },
     });
     const json = await res.json();
-    return json?.external?.google === true;
+    const enabled = json?.external?.google === true;
+    try { localStorage.setItem(GOOGLE_CACHE_KEY, enabled ? "1" : "0"); } catch {}
+    return enabled;
   } catch {
     return false;
   }
+}
+
+async function googleEnabled() {
+  let cached: string | null = null;
+  try { cached = localStorage.getItem(GOOGLE_CACHE_KEY); } catch {}
+  if (cached === "1") {
+    void fetchGoogleEnabled(); // 뒤에서 갱신만
+    return true;
+  }
+  return fetchGoogleEnabled();
 }
 
 export default function LoginPage() {

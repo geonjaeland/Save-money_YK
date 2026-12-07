@@ -3,37 +3,68 @@ import { createClient } from "@/lib/supabase/server";
 
 export type Member = { user_id: string; nickname: string; role: string };
 
+type MembershipRow = {
+  household_id: string;
+  nickname: string;
+  households: {
+    name: string;
+    invite_code: string;
+    household_members: Member[];
+  } | null;
+};
+
 // 현재 로그인한 사용자의 가구 정보를 가져옵니다. 가구가 없으면 온보딩으로 보냅니다.
+//   속도: 로그인 확인은 getClaims() 로 서버 안에서 JWT 서명만 검사하고(네트워크 왕복 없음),
+//   가구·구성원은 쿼리 한 번으로 함께 가져옵니다.
 export async function requireHousehold() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const { data: auth } = await supabase.auth.getClaims();
+  const claims = auth?.claims;
+  if (!claims?.sub) redirect("/login");
 
-  const { data: membership } = await supabase
+  const user = { id: claims.sub, email: (claims.email as string | undefined) ?? "" };
+
+  const { data, error } = await supabase
     .from("household_members")
-    .select("household_id, nickname, households(name, invite_code)")
+    .select("household_id, nickname, households(name, invite_code, household_members(user_id, nickname, role))")
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
 
-  if (!membership) redirect("/onboarding");
+  let membership = data as unknown as MembershipRow | null;
 
-  const household = membership.households as unknown as { name: string; invite_code: string };
+  // 합친 쿼리가 실패하면 예전 방식(쿼리 두 번)으로 다시 시도 — 온보딩으로 잘못 보내지 않도록
+  if (error) {
+    console.error("[requireHousehold] 합친 쿼리 실패, 나눠서 다시 시도:", error.message);
+    const { data: m } = await supabase
+      .from("household_members")
+      .select("household_id, nickname, households(name, invite_code)")
+      .eq("user_id", user.id)
+      .limit(1)
+      .maybeSingle();
+    if (m) {
+      const { data: members } = await supabase
+        .from("household_members")
+        .select("user_id, nickname, role")
+        .eq("household_id", m.household_id);
+      const h = m.households as unknown as { name: string; invite_code: string };
+      membership = {
+        household_id: m.household_id,
+        nickname: m.nickname,
+        households: { ...h, household_members: (members ?? []) as Member[] },
+      };
+    }
+  }
 
-  const { data: members } = await supabase
-    .from("household_members")
-    .select("user_id, nickname, role")
-    .eq("household_id", membership.household_id);
+  if (!membership?.households) redirect("/onboarding");
 
   return {
     supabase,
     user,
-    householdId: membership.household_id as string,
-    householdName: household.name,
-    inviteCode: household.invite_code,
-    myNickname: membership.nickname as string,
-    members: (members ?? []) as Member[],
+    householdId: membership.household_id,
+    householdName: membership.households.name,
+    inviteCode: membership.households.invite_code,
+    myNickname: membership.nickname,
+    members: membership.households.household_members ?? [],
   };
 }

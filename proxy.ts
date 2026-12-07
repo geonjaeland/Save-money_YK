@@ -25,9 +25,9 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  let {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims(): JWT 서명을 공개키로 검사 (Supabase 까지 왕복하지 않아 빠름). 만료된 세션은 여기서 갱신됩니다.
+  const { data: auth } = await supabase.auth.getClaims();
+  let user: { id: string } | null = auth?.claims?.sub ? { id: auth.claims.sub } : null;
 
   const path = request.nextUrl.pathname;
   const onLogin = path.startsWith("/login");
