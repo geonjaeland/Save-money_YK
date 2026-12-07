@@ -1,4 +1,5 @@
 // 모든 요청 전에 로그인 세션을 갱신하고, 로그인 안 했으면 /login 으로 보냅니다.
+// (개발 중에는 .env.local 의 DEV_AUTO_LOGIN_* 계정으로 자동 로그인 — npm run dev 에서만)
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -24,18 +25,41 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  const {
+  let {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user && !request.nextUrl.pathname.startsWith("/login")) {
+  // 개발용 자동 로그인: `npm run dev` 일 때만 동작 (Vercel 배포본은 NODE_ENV=production 이라 절대 동작 안 함)
+  if (!user && DEV_AUTO_LOGIN) {
+    const { data, error } = await supabase.auth.signInWithPassword(DEV_AUTO_LOGIN);
+    if (error) console.warn(`[개발용 자동 로그인 실패] ${DEV_AUTO_LOGIN.email}: ${error.message}`);
+    user = data.user;
+  }
+
+  const onLogin = request.nextUrl.pathname.startsWith("/login");
+
+  if (!user && !onLogin) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
+  // 개발 모드에서 이미 로그인됐는데 /login 에 오면 홈으로 (세션 쿠키도 함께 넘김)
+  if (user && onLogin && DEV_AUTO_LOGIN) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    const redirect = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
+  }
+
   return response;
 }
+
+const DEV_AUTO_LOGIN =
+  process.env.NODE_ENV === "development" && process.env.DEV_AUTO_LOGIN_EMAIL && process.env.DEV_AUTO_LOGIN_PASSWORD
+    ? { email: process.env.DEV_AUTO_LOGIN_EMAIL, password: process.env.DEV_AUTO_LOGIN_PASSWORD }
+    : null;
 
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
