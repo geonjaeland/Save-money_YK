@@ -1,5 +1,5 @@
 // 통계: 6개월 추이 · 대분류별 지출(소분류 포함) · 예산 대비 · 사람별 지출 · 예산 설정
-import { soft, tintBg } from "@/lib/colors";
+import { tintBg, pastelAt, donutGradient } from "@/lib/colors";
 import Link from "next/link";
 import { requireHousehold } from "@/lib/household";
 import { won, shortWon, pickMonth, monthRange, monthLabel } from "@/lib/format";
@@ -68,13 +68,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   }
   const majorRows = [...majors.entries()].sort((a, b) => b[1].amount - a[1].amount);
 
-  let accPct = 0;
-  const stops = majorRows.filter(([, v]) => v.amount > 0).map(([id, v]) => {
-    const from = accPct;
-    accPct += (v.amount / totalExpense) * 100;
-    return `${soft(tree.byId.get(id)?.color, 70)} ${from}% ${accPct}%`;
-  });
-  const donutBg = stops.length ? `conic-gradient(${stops.join(", ")})` : "var(--fill)";
+  const donutBg = donutGradient(majorRows.map(([, v]) => v.amount));
 
   const byPerson = new Map<string, number>();
   for (const t of expenses) byPerson.set(t.created_by, (byPerson.get(t.created_by) ?? 0) + t.amount);
@@ -126,11 +120,11 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
               <div className="donut-center">지출<strong>{shortWon(totalExpense)}</strong></div>
             </div>
             <div className="stack" style={{ flex: 1, minWidth: 0 }}>
-              {majorRows.filter(([, v]) => v.amount > 0).slice(0, 6).map(([id, v]) => {
+              {majorRows.filter(([, v]) => v.amount > 0).slice(0, 6).map(([id, v], i) => {
                 const c = tree.byId.get(id);
                 return (
                   <div key={id || "none"} className="row" style={{ fontSize: 14 }}>
-                    <span style={{ display: "flex", alignItems: "center", gap: 6 }}><span className="dot" style={{ background: soft(c?.color, 70) }} />{c?.name ?? "미분류"}</span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 6 }}><span className="dot" style={{ background: pastelAt(i) }} />{c?.name ?? "미분류"}</span>
                     <span className="muted">{Math.round((v.amount / totalExpense) * 100)}%</span>
                   </div>
                 );
@@ -143,7 +137,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
           <div className="section-title"><span>대분류별 지출</span></div>
           <div className="list">
             {majorRows.length === 0 && <div className="empty">이 달의 지출이 없어요.</div>}
-            {majorRows.map(([id, v]) => {
+            {majorRows.map(([id, v], i) => {
               const c = tree.byId.get(id);
               const limit = id ? budget.byCategory.get(id) : undefined;
               const subs = [...v.subs.entries()].sort((a, b) => b[1] - a[1]);
@@ -159,7 +153,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                           <div className={`cell-sub${v.amount > limit ? " expense" : ""}`}>예산 {won(limit)} · {v.amount > limit ? `${won(v.amount - limit)} 초과` : `${won(limit - v.amount)} 남음`}</div>
                         </>
                       ) : (
-                        <div className="bar"><span style={{ width: `${majorRows[0][1].amount ? (v.amount / majorRows[0][1].amount) * 100 : 0}%`, background: soft(c?.color) }} /></div>
+                        <div className="bar"><span style={{ width: `${majorRows[0][1].amount ? (v.amount / majorRows[0][1].amount) * 100 : 0}%`, background: pastelAt(i) }} /></div>
                       )}
                     </span>
                     <span className="cell-value">{won(v.amount)}</span>

@@ -1,5 +1,5 @@
 // 홈: 검색 · 이번 달 통계 (수입/지출/대분류별 지출) · 전체 저축액 · 최근 내역
-import { soft, tintBg } from "@/lib/colors";
+import { tintBg, pastelAt, donutGradient } from "@/lib/colors";
 import Link from "next/link";
 import { requireHousehold } from "@/lib/household";
 import { pickMonth, monthRange, monthLabel, won, shortWon, todayKST } from "@/lib/format";
@@ -46,13 +46,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     })
     .sort((a, b) => b.amount - a.amount);
 
-  let accPct = 0;
-  const stops = majorRows.filter((r) => r.amount > 0).map((r) => {
-    const from = accPct;
-    accPct += (r.amount / expense) * 100;
-    return `${soft(r.color, 70)} ${from}% ${accPct}%`;
-  });
-  const donutBg = stops.length ? `conic-gradient(${stops.join(", ")})` : "var(--fill)";
+  const donutBg = donutGradient(majorRows.map((r) => r.amount));
 
   // 전체 저축액: 자산 > 저축 의 소분류별
   const active = assets.accounts.filter((a) => !a.archived_at);
@@ -118,10 +112,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   <div className="donut-center">지출<strong>{shortWon(expense)}</strong></div>
                 </div>
                 <div className="stack" style={{ flex: 1, minWidth: 0 }}>
-                  {majorRows.slice(0, 5).map((r) => (
+                  {majorRows.slice(0, 5).map((r, i) => (
                     <div key={r.id || "none"} className="row" style={{ fontSize: 14 }}>
                       <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                        <span className="dot" style={{ background: soft(r.color, 70) }} />
+                        <span className="dot" style={{ background: pastelAt(i) }} />
                         <span className="cell-title" style={{ fontSize: 14 }}>{r.name}</span>
                       </span>
                       <span className="muted">{Math.round((r.amount / expense) * 100)}%</span>
@@ -130,12 +124,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 </div>
               </div>
               <div className="list inset" style={{ boxShadow: "none", margin: "0 -16px -16px", borderRadius: 0 }}>
-                {majorRows.map((r) => (
+                {majorRows.map((r, i) => (
                   <Link key={r.id || "none"} href={`/history?month=${month}&cat=${r.id || "none"}`} className="cell">
                     <span className="ico sm" style={{ background: tintBg(r.color) }}>{r.icon}</span>
                     <span className="cell-main">
                       <div className="cell-title">{r.name}</div>
-                      <div className="bar"><span style={{ width: `${(r.amount / majorRows[0].amount) * 100}%`, background: soft(r.color) }} /></div>
+                      <div className="bar"><span style={{ width: `${(r.amount / majorRows[0].amount) * 100}%`, background: pastelAt(i) }} /></div>
                     </span>
                     <span className="cell-value">{won(r.amount)}</span>
                   </Link>
