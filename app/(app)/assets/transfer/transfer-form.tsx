@@ -52,6 +52,15 @@ export default function TransferForm({ accounts, today, from: f0, to: t0 }: { ac
           <label htmlFor="date">날짜</label>
           <input id="date" name="date" type="date" defaultValue={today} required />
         </div>
+        {accounts.find((a) => a.id === to)?.type === "card" && (
+          <label className="field" htmlFor="prepay" style={{ cursor: "pointer" }}>
+            <span className="field-label" style={{ width: "auto", flex: 1 }}>
+              이번 달 사용분 선결제
+              <div className="muted">체크하면 이번 달 카드값에서 미리 뺀 것으로 계산해요</div>
+            </span>
+            <input id="prepay" name="prepay" type="checkbox" style={{ flex: "none", width: 22, height: 22, accentColor: "var(--tint)" }} />
+          </label>
+        )}
         <div className="field">
           <label htmlFor="memo">메모</label>
           <input id="memo" name="memo" maxLength={200} placeholder="예: 적금 넣기" value={memo} onChange={(e) => setMemo(e.target.value)} />

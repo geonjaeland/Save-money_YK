@@ -12,7 +12,7 @@ export default function CardMonthly({ cardId, months, thisMonth }: { cardId: str
   return (
     <section className="section">
       <div className="section-title">
-        <span>월별 사용액 (매월 1일~말일)</span>
+        <span>월별 카드값 (매월 1일~말일 사용분)</span>
         <span>최근 {months.length}개월 평균 {won(used.length ? Math.round(total / used.length) : 0)}</span>
       </div>
       <div className="list">
@@ -25,17 +25,20 @@ export default function CardMonthly({ cardId, months, thisMonth }: { cardId: str
               </div>
               <div className="bar"><span style={{ width: `${Math.max(0, (m.billed / max) * 100)}%` }} /></div>
               <div className="cell-sub">
-                {m.count}건
-                {m.refund > 0 && ` · 환불 ${won(m.refund)}`}
-                {m.paid > 0 && ` · 이 달 납부 ${won(m.paid)}`}
+                사용 {won(m.spent)} ({m.count}건)
+                {m.refund > 0 && ` · 환불·할인 ${won(m.refund)}`}
+                {m.prepaid > 0 && ` · 선결제 ${won(m.prepaid)}`}
               </div>
+              {m.paid > 0 && <div className="cell-sub">이 달에 낸 카드값 {won(m.paid)}</div>}
             </span>
             <span className="cell-value expense">{won(m.billed)}</span>
           </Link>
         ))}
       </div>
       <p className="section-foot">
-        한 달 동안 이 카드로 쓴 금액(환불 뺀 금액)이 다음 달에 청구돼요. ‘납부’는 다른 계좌에서 이 카드로 이체한 카드값이에요.
+        오른쪽 금액은 다음 달에 빠져나갈 카드값이에요 = 사용 − 환불·할인 − 선결제.
+        카드로 미리 돈을 넣었다면 이체할 때 ‘선결제’를 체크하거나 메모에 ‘선결제’를 적어 주세요.
+        카드할인이 다른 달 카드값에서 빠졌다면 그 할인 내역의 날짜를 그 달로 바꿔 주세요.
       </p>
     </section>
   );

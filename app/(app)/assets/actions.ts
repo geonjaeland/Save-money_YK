@@ -87,7 +87,9 @@ export async function transferMoney(_prev: ActionState, fd: FormData): Promise<A
   const to = String(fd.get("to") ?? "");
   const amount = Number(String(fd.get("amount") ?? "").replace(/[^0-9]/g, ""));
   const date = String(fd.get("date") ?? "");
-  const memo = String(fd.get("memo") ?? "").trim().slice(0, 200);
+  const rawMemo = String(fd.get("memo") ?? "").trim().slice(0, 180);
+  // 카드 선결제: 메모 앞에 [선결제] 를 붙여 카드값 계산에서 그 달 청구액에서 뺌
+  const memo = fd.get("prepay") === "on" && !/선결제/.test(rawMemo) ? `[선결제] ${rawMemo}`.trim() : rawMemo;
 
   if (!UUID.test(from) || !UUID.test(to)) return { error: "보내는 계좌와 받는 계좌를 선택해 주세요." };
   if (from === to) return { error: "서로 다른 계좌를 선택해 주세요." };
