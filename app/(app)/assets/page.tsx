@@ -97,9 +97,7 @@ export default async function AssetsPage() {
           return (
             <section key={major.id} className="section">
               <div className="section-title">
-                <span>{k.icon} {major.name} · {won(total)}</span>
-                <Link href={`/assets/new?group=${major.id}`}>추가</Link>
-              </div>
+                <span>{k.icon} {major.name} · {won(total)}</span>              </div>
               <div className="list">
                 {all.length === 0 && <div className="empty" style={{ padding: 16 }}>아직 없어요</div>}
                 {direct.map((a) => row(a, false))}
