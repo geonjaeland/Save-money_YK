@@ -1,4 +1,4 @@
-// 계좌·카드 상세: 잔액, 최근 내역, 수정, 삭제/숨김
+// 계좌·카드 상세: 잔액, 대금결제·이체, 월별 카드값, 최근 내역
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireHousehold } from "@/lib/household";
@@ -10,14 +10,12 @@ import PageHeader from "@/components/page-header";
 import TxList from "@/components/tx-list";
 import CardMonthly from "@/components/card-monthly";
 import { cardMonthly } from "@/lib/card";
-import AccountForm from "../account-form";
-import { DeleteAccountButton } from "../account-buttons";
 
 export default async function AccountPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const { supabase, householdId, members } = await requireHousehold();
-  const [{ groups, accounts, majorOfGroup, groupById }, tree, lite, { data: recent }] = await Promise.all([
+  const [{ accounts, majorOfGroup, groupById }, tree, lite, { data: recent }] = await Promise.all([
     loadAssets(supabase, householdId),
     loadCategories(supabase, householdId),
     loadAccountsLite(supabase, householdId),
@@ -77,14 +75,6 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
           groupByDay={false}
         />
       </div>
-
-      <div className="section-title" style={{ marginTop: 8 }}><span>정보 수정</span></div>
-      <AccountForm
-        groups={groups}
-        members={members}
-        initial={{ id: a.id, name: a.name, group_id: a.group_id, type: a.type, owner_id: a.owner_id, initial_balance: a.initial_balance, note: a.note, maturity_date: a.maturity_date }}
-      />
-      <DeleteAccountButton id={a.id} name={a.name} archived={!!a.archived_at} />
     </div>
   );
 }
