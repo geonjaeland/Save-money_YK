@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireHousehold } from "@/lib/household";
-import { loadAssets, kindInfo } from "@/lib/assets";
+import { loadAssets, kindInfo, ddayLabel, daysUntil, HAS_MATURITY } from "@/lib/assets";
 import { loadCategories } from "@/lib/categories";
 import { loadAccountsLite, TX_COLUMNS, UUID, type Tx } from "@/lib/data";
 import { won, todayKST } from "@/lib/format";
@@ -39,12 +39,22 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
         <div className="label">현재 잔액</div>
         <div className={`big${a.balance < 0 ? " expense" : ""}`}>{won(a.balance)}</div>
         <div className="muted">시작 잔액 {won(a.initial_balance)}</div>
+        {a.maturity_date && (
+          <div className={`muted${!a.archived_at && daysUntil(a.maturity_date, todayKST()) <= 0 ? " due" : ""}`}>
+            만기 {a.maturity_date}{!a.archived_at && ` · ${ddayLabel(a.maturity_date, todayKST())}`}
+          </div>
+        )}
         {a.note && <div className="note-box">📝 {a.note}</div>}
         {!a.archived_at && (
           <div className="btn-row" style={{ marginTop: 4 }}>
             <Link href={`/assets/transfer?from=${a.id}`} className="btn secondary">보내기</Link>
             <Link href={`/assets/transfer?to=${a.id}`} className="btn secondary">받기</Link>
           </div>
+        )}
+        {!a.archived_at && HAS_MATURITY.includes(a.type) && a.balance >= 0 && (
+          <Link href={`/assets/${a.id}/mature`} className={`btn${a.maturity_date && daysUntil(a.maturity_date, todayKST()) <= 0 ? "" : " secondary"}`} style={{ marginTop: 10 }}>
+            🔔 만기 처리하기
+          </Link>
         )}
       </div>
 
@@ -63,7 +73,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
       <AccountForm
         groups={groups}
         members={members}
-        initial={{ id: a.id, name: a.name, group_id: a.group_id, type: a.type, owner_id: a.owner_id, initial_balance: a.initial_balance, note: a.note }}
+        initial={{ id: a.id, name: a.name, group_id: a.group_id, type: a.type, owner_id: a.owner_id, initial_balance: a.initial_balance, note: a.note, maturity_date: a.maturity_date }}
       />
       <DeleteAccountButton id={a.id} name={a.name} archived={!!a.archived_at} />
     </div>

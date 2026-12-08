@@ -1,9 +1,10 @@
 // 자산: 순자산 · 대분류(은행/카드/저축/투자/대출/현금) → 소분류 → 계좌
 import Link from "next/link";
 import { requireHousehold } from "@/lib/household";
-import { loadAssets, assetTotals, kindInfo, type AccountRow } from "@/lib/assets";
-import { won, shortWon } from "@/lib/format";
+import { loadAssets, assetTotals, kindInfo, ddayLabel, daysUntil, type AccountRow } from "@/lib/assets";
+import { won, shortWon, todayKST } from "@/lib/format";
 import PageHeader from "@/components/page-header";
+import MaturityBanner from "@/components/maturity-banner";
 import { IconPlus, IconSwap, IconFolder, IconChevronRight } from "@/components/icons";
 import { RestoreButton } from "./account-buttons";
 
@@ -35,10 +36,18 @@ export default async function AssetsPage() {
   }
   const orphans = active.filter((a) => !placed.has(a.id));
 
+  const today = todayKST();
   const row = (a: AccountRow, indent: boolean) => (
     <Link key={a.id} href={`/assets/${a.id}`} className={`cell${indent ? " indent" : ""}`}>
       <span className="cell-main">
-        <div className="cell-title">{a.name}</div>
+        <div className="cell-title">
+          {a.name}
+          {a.maturity_date && (
+            <span className={`badge${daysUntil(a.maturity_date, today) <= 0 ? " due" : ""}`} style={{ marginLeft: 6 }}>
+              {ddayLabel(a.maturity_date, today)}
+            </span>
+          )}
+        </div>
         {(a.owner_id || a.note) && <div className="cell-sub">{[a.owner_id ? ownerName.get(a.owner_id) : "", a.note].filter(Boolean).join(" · ")}</div>}
       </span>
       <span className={`cell-value${a.balance < 0 ? " expense" : ""}`}>{won(a.balance)}</span>
@@ -63,6 +72,8 @@ export default async function AssetsPage() {
           <Link href="/assets/transfer" className="btn sm secondary">이체하기</Link>
         </div>
       </div>
+
+      <div style={{ marginTop: 20 }}><MaturityBanner accounts={accounts} today={today} /></div>
 
       <div className="grid grid-2" style={{ marginTop: 20 }}>
         {sections.map(({ major, subs, direct }) => {

@@ -26,6 +26,8 @@ export async function saveAccount(_prev: ActionState, fd: FormData): Promise<Act
   const ownerId = String(fd.get("owner_id") ?? "");
   const initial = signedInt(fd.get("initial_balance"));
   const note = String(fd.get("note") ?? "").trim().slice(0, 200);
+  const maturity = String(fd.get("maturity_date") ?? "");
+  if (maturity && !/^\d{4}-\d{2}-\d{2}$/.test(maturity)) return { error: "만기일을 확인해 주세요." };
 
   if (id && !UUID.test(id)) return { error: "잘못된 요청이에요." };
   if (!name) return { error: "이름을 입력해 주세요." };
@@ -36,7 +38,8 @@ export async function saveAccount(_prev: ActionState, fd: FormData): Promise<Act
   const { data: group } = await supabase.from("asset_groups").select("id, kind").eq("household_id", householdId).eq("id", groupId).maybeSingle();
   if (!group || !KINDS.includes(group.kind)) return { error: "분류를 다시 선택해 주세요." };
 
-  const row = { name, type: group.kind, group_id: group.id, owner_id: ownerId || null, initial_balance: initial, note: note || null };
+  const row = { name, type: group.kind, group_id: group.id, owner_id: ownerId || null, initial_balance: initial, note: note || null,
+    maturity_date: ["savings", "investment"].includes(group.kind) && maturity ? maturity : null };
   const { data, error } = id
     ? await supabase.from("accounts").update(row).eq("id", id).eq("household_id", householdId).select("id").single()
     : await supabase.from("accounts").insert({ ...row, household_id: householdId }).select("id").single();
@@ -193,4 +196,83 @@ export async function groupAddMajor(name: string, _icon: string, _color: string,
 }
 export async function groupUpdate(id: string, name: string): Promise<Result> {
   return renameGroup(id, name);
+}
+
+// ---------------------------------------------------------------- 만기 처리
+// 이자 받기 → 다른 계좌로 이체 / 바로 사용(지출) → 잔액 0 이 되면 메모 남기고 숨김
+export async function matureAccount(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase, householdId } = await requireHousehold();
+  const id = String(fd.get("id") ?? "");
+  const date = String(fd.get("date") ?? "");
+  const interest = Number(String(fd.get("interest") ?? "").replace(/[^0-9]/g, "")) || 0;
+  const interestCat = String(fd.get("interest_category_id") ?? "");
+  const used = Number(String(fd.get("used") ?? "").replace(/[^0-9]/g, "")) || 0;
+  const usedCat = String(fd.get("used_category_id") ?? "");
+  const usedMemo = String(fd.get("used_memo") ?? "").trim().slice(0, 100);
+  const memo = String(fd.get("memo") ?? "").trim().slice(0, 100);
+  const toIds = fd.getAll("transfer_to").map(String);
+  const toAmounts = fd.getAll("transfer_amount").map((v) => Number(String(v).replace(/[^0-9]/g, "")) || 0);
+
+  if (!UUID.test(id)) return { error: "잘못된 요청이에요." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "처리 날짜를 확인해 주세요." };
+  if (interestCat && !UUID.test(interestCat)) return { error: "이자 분류를 다시 골라 주세요." };
+  if (usedCat && !UUID.test(usedCat)) return { error: "사용 분류를 다시 골라 주세요." };
+
+  const transfers = toIds.map((to, i) => ({ to, amount: toAmounts[i] ?? 0 })).filter((t) => t.to || t.amount);
+  for (const t of transfers) {
+    if (!UUID.test(t.to) || t.to === id) return { error: "이체할 계좌를 골라 주세요." };
+    if (!t.amount) return { error: "이체 금액을 적어 주세요." };
+  }
+
+  const { data: acc } = await supabase.from("account_balances").select("id, name, balance, archived_at")
+    .eq("household_id", householdId).eq("id", id).maybeSingle();
+  if (!acc || acc.archived_at) return { error: "이미 정리된 계좌예요." };
+
+  const targetIds = [...new Set(transfers.map((t) => t.to))];
+  const { data: targets } = targetIds.length
+    ? await supabase.from("accounts").select("id, name").eq("household_id", householdId).is("archived_at", null).in("id", targetIds)
+    : { data: [] as { id: string; name: string }[] };
+  if ((targets ?? []).length !== targetIds.length) return { error: "이체할 계좌를 다시 골라 주세요." };
+
+  const catIds = [interestCat, usedCat].filter(Boolean);
+  if (catIds.length) {
+    const { data: cats } = await supabase.from("categories").select("id").eq("household_id", householdId).in("id", catIds);
+    if ((cats ?? []).length !== new Set(catIds).size) return { error: "분류를 다시 골라 주세요." };
+  }
+
+  const balance = Number(acc.balance);
+  const out = transfers.reduce((s, t) => s + t.amount, 0) + used;
+  const left = balance + interest - out;
+  if (left !== 0) {
+    return { error: left > 0 ? `아직 ${left.toLocaleString("ko-KR")}원이 남아요. 이체하거나 사용 금액에 넣어 주세요.` : `${(-left).toLocaleString("ko-KR")}원이 더 많아요. 금액을 확인해 주세요.` };
+  }
+
+  const rows: Record<string, unknown>[] = [];
+  const base = { household_id: householdId, date, account_id: id };
+  if (interest) rows.push({ ...base, type: "income", amount: interest, category_id: interestCat || null, memo: `${acc.name} 만기 이자` });
+  for (const t of transfers) rows.push({ ...base, type: "transfer", amount: t.amount, to_account_id: t.to, memo: `${acc.name} 만기 이체` });
+  if (used) rows.push({ ...base, type: "expense", amount: used, category_id: usedCat || null, memo: usedMemo || `${acc.name} 만기금 사용` });
+  if (rows.length) {
+    const { error } = await supabase.from("transactions").insert(rows); // 한 번에 (전부 성공하거나 전부 실패)
+    if (error) return { error: error.message };
+  }
+
+  const nameOf = (x: string) => targets?.find((a) => a.id === x)?.name ?? "?";
+  const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+  const note = [
+    `만기 해지 · ${date}`,
+    interest ? `이자 ${won(interest)}` : "",
+    ...transfers.map((t) => `${nameOf(t.to)}(으)로 ${won(t.amount)}`),
+    used ? `사용 ${won(used)}${usedMemo ? `(${usedMemo})` : ""}` : "",
+    memo,
+  ].filter(Boolean).join(" · ").slice(0, 200);
+
+  const { error } = await supabase.from("accounts").update({ archived_at: new Date().toISOString(), note })
+    .eq("id", id).eq("household_id", householdId);
+  if (error) return { error: `내역은 기록했지만 숨기기에 실패했어요: ${error.message}` };
+  // 이 계좌로 넣던 자동 이체 등 반복 내역은 멈춤
+  await supabase.from("recurring_rules").update({ active: false }).eq("household_id", householdId).or(`account_id.eq.${id},to_account_id.eq.${id}`);
+
+  refresh();
+  redirect(`/assets/${id}`);
 }

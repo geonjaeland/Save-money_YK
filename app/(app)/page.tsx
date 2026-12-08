@@ -1,9 +1,10 @@
 // 홈: 검색 · 이번 달 통계 (수입/지출/대분류별 지출) · 전체 저축액 · 최근 내역
 import Link from "next/link";
 import { requireHousehold } from "@/lib/household";
-import { pickMonth, monthRange, monthLabel, won, shortWon } from "@/lib/format";
+import { pickMonth, monthRange, monthLabel, won, shortWon, todayKST } from "@/lib/format";
 import { loadCategories } from "@/lib/categories";
-import { loadAssets, assetTotals } from "@/lib/assets";
+import { loadAssets, assetTotals, ddayLabel } from "@/lib/assets";
+import MaturityBanner from "@/components/maturity-banner";
 import { loadBudgets } from "@/lib/budget";
 import { TX_COLUMNS, type Tx } from "@/lib/data";
 import PageHeader from "@/components/page-header";
@@ -84,6 +85,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <Link href={`/?month=${next}`} className="icon-btn" aria-label="다음 달"><IconChevronRight /></Link>
       </PageHeader>
 
+      <MaturityBanner accounts={assets.accounts} today={todayKST()} />
+
       <div className="stats" style={{ marginBottom: 16 }}>
         <div className="stat"><div className="label">월 수입</div><div className="value income">{shortWon(income)}</div><div className="foot">{won(income)}</div></div>
         <div className="stat"><div className="label">월 지출</div><div className="value expense">{shortWon(expense)}</div><div className="foot">{won(expense)}</div></div>
@@ -161,7 +164,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   </div>
                   {g.accounts.map((a) => (
                     <Link key={a.id} href={`/assets/${a.id}`} className="cell indent">
-                      <span className="cell-main"><div className="cell-title">{a.name}</div></span>
+                      <span className="cell-main">
+                        <div className="cell-title">{a.name}</div>
+                        {a.maturity_date && <div className="cell-sub">만기 {a.maturity_date} · {ddayLabel(a.maturity_date, todayKST())}</div>}
+                      </span>
                       <span className="cell-value muted" style={{ fontSize: 15 }}>{won(a.balance)}</span>
                     </Link>
                   ))}

@@ -24,14 +24,27 @@ export type AccountRow = {
   group_id: string | null;
   created_at: string;
   note: string | null;
+  maturity_date: string | null;
 };
+
+// 만기일이 있는 종류
+export const HAS_MATURITY: Kind[] = ["savings", "investment"];
+
+// 만기까지 남은 날 (오늘이 만기면 0, 지났으면 음수)
+export function daysUntil(date: string, today: string) {
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+}
+export function ddayLabel(date: string, today: string) {
+  const d = daysUntil(date, today);
+  return d > 0 ? `D-${d}` : d === 0 ? "오늘 만기" : `만기 ${-d}일 지남`;
+}
 
 export async function loadAssets(supabase: SupabaseClient, householdId: string) {
   const [{ data: groups }, { data: accounts }] = await Promise.all([
     supabase.from("asset_groups").select("id, name, kind, parent_id, sort_order").eq("household_id", householdId).order("sort_order"),
     supabase
       .from("account_balances")
-      .select("id, name, type, owner_id, initial_balance, balance, archived_at, group_id, created_at, note")
+      .select("id, name, type, owner_id, initial_balance, balance, archived_at, group_id, created_at, note, maturity_date")
       .eq("household_id", householdId)
       .order("created_at"),
   ]);

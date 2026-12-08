@@ -2,11 +2,11 @@
 
 import { useActionState, useState } from "react";
 import { saveAccount, type ActionState } from "./actions";
-import { KINDS, type AssetGroup, type Kind } from "@/lib/assets";
+import { KINDS, HAS_MATURITY, type AssetGroup, type Kind } from "@/lib/assets";
 import { commaSigned } from "@/lib/format";
 import type { Member } from "@/lib/household";
 
-export type AccountInitial = { id: string; name: string; group_id: string | null; type: Kind; owner_id: string | null; initial_balance: number; note: string | null };
+export type AccountInitial = { id: string; name: string; group_id: string | null; type: Kind; owner_id: string | null; initial_balance: number; note: string | null; maturity_date: string | null };
 
 export default function AccountForm({
   groups,
@@ -86,6 +86,12 @@ export default function AccountForm({
           <input id="initial" name="initial_balance" inputMode="text" placeholder="0" value={balance} onChange={(e) => setBalance(commaSigned(e.target.value))} />
           <span className="muted">원</span>
         </div>
+        {HAS_MATURITY.includes(kind) && (
+          <div className="field">
+            <label htmlFor="maturity">만기일</label>
+            <input id="maturity" name="maturity_date" type="date" defaultValue={initial?.maturity_date ?? ""} />
+          </div>
+        )}
         <div className="field">
           <label htmlFor="note">메모</label>
           <input id="note" name="note" maxLength={200} placeholder="예: 2026-12 해지, 만기 2027-03" defaultValue={initial?.note ?? ""} />
