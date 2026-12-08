@@ -8,6 +8,7 @@ import PageHeader from "@/components/page-header";
 import MaturityBanner from "@/components/maturity-banner";
 import { IconPlus, IconSwap, IconFolder, IconChevronRight } from "@/components/icons";
 import { RestoreButton } from "./account-buttons";
+import { cardMonthly } from "@/lib/card";
 
 export default async function AssetsPage() {
   const { supabase, householdId, members } = await requireHousehold();
@@ -38,6 +39,10 @@ export default async function AssetsPage() {
   const orphans = active.filter((a) => !placed.has(a.id));
 
   const today = todayKST();
+  // 신용카드: 이번 달(1일~말일) 사용액
+  const cardIds = active.filter((a) => a.type === "card").map((a) => a.id);
+  const { byCard } = await cardMonthly(supabase, householdId, cardIds, today.slice(0, 7), 1);
+  const cardThisMonth = (id: string) => byCard.get(id)?.get(today.slice(0, 7))?.billed;
   const row = (a: AccountRow, indent: boolean) => (
     <Link key={a.id} href={`/assets/${a.id}`} className={`cell${indent ? " indent" : ""}`}>
       <span className="cell-main">
@@ -49,7 +54,15 @@ export default async function AssetsPage() {
             </span>
           )}
         </div>
-        {(a.owner_id || a.note) && <div className="cell-sub">{[a.owner_id ? ownerName.get(a.owner_id) : "", a.note].filter(Boolean).join(" · ")}</div>}
+        {(a.owner_id || a.note || a.type === "card") && (
+          <div className="cell-sub">
+            {[
+              a.type === "card" && !a.archived_at ? `이번 달 사용 ${won(cardThisMonth(a.id) ?? 0)}` : "",
+              a.owner_id ? ownerName.get(a.owner_id) : "",
+              a.note,
+            ].filter(Boolean).join(" · ")}
+          </div>
+        )}
       </span>
       <span className={`cell-value${a.balance < 0 ? " expense" : ""}`}>{won(a.balance)}</span>
       <IconChevronRight className="chev" />

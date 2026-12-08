@@ -8,6 +8,8 @@ import { loadAccountsLite, TX_COLUMNS, UUID, type Tx } from "@/lib/data";
 import { won, todayKST } from "@/lib/format";
 import PageHeader from "@/components/page-header";
 import TxList from "@/components/tx-list";
+import CardMonthly from "@/components/card-monthly";
+import { cardMonthly } from "@/lib/card";
 import AccountForm from "../account-form";
 import { DeleteAccountButton } from "../account-buttons";
 
@@ -25,6 +27,8 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
   ]);
   const a = accounts.find((x) => x.id === id);
   if (!a) notFound();
+  const thisMonth = todayKST().slice(0, 7);
+  const card = a.type === "card" ? await cardMonthly(supabase, householdId, [a.id], thisMonth, 12) : null;
 
   const k = kindInfo(a.type);
   const group = a.group_id ? groupById.get(a.group_id) : undefined;
@@ -57,6 +61,8 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
           </Link>
         )}
       </div>
+
+      {card && <CardMonthly cardId={a.id} months={[...card.byCard.get(a.id)!.values()]} thisMonth={thisMonth} />}
 
       <div className="section">
         <div className="section-title"><span>최근 내역</span><Link href={`/history?month=${todayKST().slice(0, 7)}&acc=${a.id}`}>월별로 보기</Link></div>
