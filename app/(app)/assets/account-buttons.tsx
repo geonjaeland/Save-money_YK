@@ -30,9 +30,13 @@ export function DeleteAccountButton({ id, name, archived }: { id: string; name: 
           className="btn danger"
           disabled={pending}
           onClick={() => {
-            if (!confirm(`'${name}'을(를) 삭제할까요?\n\n내역이 있으면 기록은 남기고 목록에서만 숨겨요.`)) return;
+            const note = prompt(
+              `'${name}'을(를) 삭제(숨기기)할까요?\n\n내역이 있으면 기록은 남기고 목록에서만 숨겨요.\n남길 메모를 적어 주세요 (예: 해지, 만기, 상환 완료)`,
+              `해지 · ${new Date().toLocaleDateString("sv-SE")}`
+            );
+            if (note === null) return;
             start(async () => {
-              const r = await deleteAccount(id);
+              const r = await deleteAccount(id, note);
               setMsg(r?.error ?? r?.message ?? "");
             });
           }}

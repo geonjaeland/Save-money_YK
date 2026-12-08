@@ -6,7 +6,7 @@ import { KINDS, type AssetGroup, type Kind } from "@/lib/assets";
 import { commaSigned } from "@/lib/format";
 import type { Member } from "@/lib/household";
 
-export type AccountInitial = { id: string; name: string; group_id: string | null; type: Kind; owner_id: string | null; initial_balance: number };
+export type AccountInitial = { id: string; name: string; group_id: string | null; type: Kind; owner_id: string | null; initial_balance: number; note: string | null };
 
 export default function AccountForm({
   groups,
@@ -85,6 +85,10 @@ export default function AccountForm({
           <label htmlFor="initial">시작 잔액</label>
           <input id="initial" name="initial_balance" inputMode="text" placeholder="0" value={balance} onChange={(e) => setBalance(commaSigned(e.target.value))} />
           <span className="muted">원</span>
+        </div>
+        <div className="field">
+          <label htmlFor="note">메모</label>
+          <input id="note" name="note" maxLength={200} placeholder="예: 2026-12 해지, 만기 2027-03" defaultValue={initial?.note ?? ""} />
         </div>
       </div>
       <p className="section-foot">

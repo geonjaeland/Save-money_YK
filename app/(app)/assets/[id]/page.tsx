@@ -39,6 +39,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
         <div className="label">현재 잔액</div>
         <div className={`big${a.balance < 0 ? " expense" : ""}`}>{won(a.balance)}</div>
         <div className="muted">시작 잔액 {won(a.initial_balance)}</div>
+        {a.note && <div className="note-box">📝 {a.note}</div>}
         {!a.archived_at && (
           <div className="btn-row" style={{ marginTop: 4 }}>
             <Link href={`/assets/transfer?from=${a.id}`} className="btn secondary">보내기</Link>
@@ -62,7 +63,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
       <AccountForm
         groups={groups}
         members={members}
-        initial={{ id: a.id, name: a.name, group_id: a.group_id, type: a.type, owner_id: a.owner_id, initial_balance: a.initial_balance }}
+        initial={{ id: a.id, name: a.name, group_id: a.group_id, type: a.type, owner_id: a.owner_id, initial_balance: a.initial_balance, note: a.note }}
       />
       <DeleteAccountButton id={a.id} name={a.name} archived={!!a.archived_at} />
     </div>

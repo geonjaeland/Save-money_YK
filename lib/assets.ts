@@ -23,6 +23,7 @@ export type AccountRow = {
   archived_at: string | null;
   group_id: string | null;
   created_at: string;
+  note: string | null;
 };
 
 export async function loadAssets(supabase: SupabaseClient, householdId: string) {
@@ -30,7 +31,7 @@ export async function loadAssets(supabase: SupabaseClient, householdId: string) 
     supabase.from("asset_groups").select("id, name, kind, parent_id, sort_order").eq("household_id", householdId).order("sort_order"),
     supabase
       .from("account_balances")
-      .select("id, name, type, owner_id, initial_balance, balance, archived_at, group_id, created_at")
+      .select("id, name, type, owner_id, initial_balance, balance, archived_at, group_id, created_at, note")
       .eq("household_id", householdId)
       .order("created_at"),
   ]);

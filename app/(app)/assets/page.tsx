@@ -39,7 +39,7 @@ export default async function AssetsPage() {
     <Link key={a.id} href={`/assets/${a.id}`} className={`cell${indent ? " indent" : ""}`}>
       <span className="cell-main">
         <div className="cell-title">{a.name}</div>
-        {a.owner_id && <div className="cell-sub">{ownerName.get(a.owner_id) ?? ""}</div>}
+        {(a.owner_id || a.note) && <div className="cell-sub">{[a.owner_id ? ownerName.get(a.owner_id) : "", a.note].filter(Boolean).join(" · ")}</div>}
       </span>
       <span className={`cell-value${a.balance < 0 ? " expense" : ""}`}>{won(a.balance)}</span>
       <IconChevronRight className="chev" />
@@ -109,7 +109,7 @@ export default async function AssetsPage() {
               <div key={a.id} className="cell">
                 <span className="cell-main">
                   <Link href={`/assets/${a.id}`} className="cell-title" style={{ color: "var(--label)" }}>{a.name}</Link>
-                  <div className="cell-sub">{kindInfo(a.type).label} · {won(a.balance)}</div>
+                  <div className="cell-sub">{a.note || `${kindInfo(a.type).label} · ${won(a.balance)}`}</div>
                 </span>
                 <RestoreButton id={a.id} />
               </div>

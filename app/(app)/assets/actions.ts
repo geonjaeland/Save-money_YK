@@ -25,6 +25,7 @@ export async function saveAccount(_prev: ActionState, fd: FormData): Promise<Act
   const groupId = String(fd.get("group_id") ?? "");
   const ownerId = String(fd.get("owner_id") ?? "");
   const initial = signedInt(fd.get("initial_balance"));
+  const note = String(fd.get("note") ?? "").trim().slice(0, 200);
 
   if (id && !UUID.test(id)) return { error: "잘못된 요청이에요." };
   if (!name) return { error: "이름을 입력해 주세요." };
@@ -35,7 +36,7 @@ export async function saveAccount(_prev: ActionState, fd: FormData): Promise<Act
   const { data: group } = await supabase.from("asset_groups").select("id, kind").eq("household_id", householdId).eq("id", groupId).maybeSingle();
   if (!group || !KINDS.includes(group.kind)) return { error: "분류를 다시 선택해 주세요." };
 
-  const row = { name, type: group.kind, group_id: group.id, owner_id: ownerId || null, initial_balance: initial };
+  const row = { name, type: group.kind, group_id: group.id, owner_id: ownerId || null, initial_balance: initial, note: note || null };
   const { data, error } = id
     ? await supabase.from("accounts").update(row).eq("id", id).eq("household_id", householdId).select("id").single()
     : await supabase.from("accounts").insert({ ...row, household_id: householdId }).select("id").single();
@@ -45,7 +46,7 @@ export async function saveAccount(_prev: ActionState, fd: FormData): Promise<Act
 }
 
 // 삭제: 내역이 없으면 완전히 삭제, 있으면 숨김(기록 보존)
-export async function deleteAccount(id: string): Promise<Result> {
+export async function deleteAccount(id: string, note = ""): Promise<Result> {
   if (!UUID.test(id)) return { error: "잘못된 요청이에요." };
   const { supabase, householdId } = await requireHousehold();
   const { count, error: countError } = await supabase
@@ -59,7 +60,7 @@ export async function deleteAccount(id: string): Promise<Result> {
     refresh();
     redirect("/assets");
   }
-  const { error } = await supabase.from("accounts").update({ archived_at: new Date().toISOString() }).eq("id", id).eq("household_id", householdId);
+  const { error } = await supabase.from("accounts").update({ archived_at: new Date().toISOString(), ...(note.trim() ? { note: note.trim().slice(0, 200) } : {}) }).eq("id", id).eq("household_id", householdId);
   if (error) return { error: error.message };
   // 이 계좌를 쓰는 반복 내역은 멈춤
   await supabase.from("recurring_rules").update({ active: false }).eq("household_id", householdId).or(`account_id.eq.${id},to_account_id.eq.${id}`);
