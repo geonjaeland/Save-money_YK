@@ -278,3 +278,62 @@ export async function matureAccount(_prev: ActionState, fd: FormData): Promise<A
   refresh();
   redirect(`/assets/${id}`);
 }
+
+// ---------------------------------------------------------------- 카드 대금결제
+// 통장 → 카드 이체로 카드값 결제. 앱 청구액보다 적게 냈으면 남은 금액을 카드할인으로 처리할 수 있음
+//   (카드할인은 청구 달 말일에 카드 '수입'으로 기록 → 그 달 청구액이 실제 낸 금액과 같아짐)
+export async function payCard(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase, householdId } = await requireHousehold();
+  const cardId = String(fd.get("card_id") ?? "");
+  const from = String(fd.get("from") ?? "");
+  const billMonth = String(fd.get("bill_month") ?? "");
+  const date = String(fd.get("date") ?? "");
+  const amount = Number(String(fd.get("amount") ?? "").replace(/[^0-9]/g, "")) || 0;
+  const leftover = String(fd.get("leftover") ?? ""); // "discount" | "keep"
+
+  if (!UUID.test(cardId) || !UUID.test(from)) return { error: "카드와 결제 계좌를 골라 주세요." };
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(billMonth)) return { error: "몇 월 카드값인지 골라 주세요." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "결제 날짜를 확인해 주세요." };
+  if (!amount || !Number.isSafeInteger(amount)) return { error: "결제 금액을 적어 주세요." };
+
+  const { data: accs } = await supabase.from("accounts").select("id, name, type")
+    .eq("household_id", householdId).is("archived_at", null).in("id", [cardId, from]);
+  const card = accs?.find((a) => a.id === cardId);
+  const bank = accs?.find((a) => a.id === from);
+  if (!card || card.type !== "card") return { error: "카드를 다시 골라 주세요." };
+  if (!bank || bank.id === card.id) return { error: "결제할 계좌를 다시 골라 주세요." };
+
+  // 그 달 청구액과 이미 낸 금액 (서버에서 다시 계산)
+  const { cardMonthly } = await import("@/lib/card");
+  const [y, m] = billMonth.split("-").map(Number);
+  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+  const { byCard } = await cardMonthly(supabase, householdId, [cardId], next, 2);
+  const bill = byCard.get(cardId)!.get(billMonth)!;
+  const alreadyPaid = byCard.get(cardId)!.get(next)!.paid;
+  const prepayNow = date.slice(0, 7) === billMonth;
+  const remain = prepayNow ? 0 : bill.billed - alreadyPaid - amount; // 이번 달 사용분 선결제는 남은 금액 처리 안 함
+
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const label = `${Number(billMonth.slice(5))}월 카드값`;
+  const rows: Record<string, unknown>[] = [{
+    household_id: householdId, type: "transfer", amount, date, account_id: from, to_account_id: cardId,
+    // 그 달 사용분을 같은 달에 내면 선결제 (그 달 청구액에서 미리 뺌)
+    memo: date.slice(0, 7) === billMonth ? `[선결제] ${label} 결제` : `${label} 결제`,
+  }];
+  if (remain > 0 && leftover === "discount") {
+    const { data: cat } = await supabase.from("categories").select("id")
+      .eq("household_id", householdId).eq("type", "income").is("parent_id", null).in("name", ["기타 수입", "기타"]).limit(1).maybeSingle();
+    rows.push({
+      household_id: householdId, type: "income", amount: remain, date: `${billMonth}-${String(lastDay).padStart(2, "0")}`,
+      account_id: cardId, category_id: cat?.id ?? null, memo: `카드할인 (${label})`,
+    });
+  }
+  const { error } = await supabase.from("transactions").insert(rows); // 한 번에 (전부 성공하거나 전부 실패)
+  if (error) return { error: error.message };
+
+  refresh();
+  const msg = [`${bank.name} → ${card.name} ${amount.toLocaleString("ko-KR")}원 결제했어요.`];
+  if (remain > 0) msg.push(leftover === "discount" ? `남은 ${remain.toLocaleString("ko-KR")}원은 카드할인으로 처리했어요.` : `아직 ${remain.toLocaleString("ko-KR")}원이 남아 있어요.`);
+  if (remain < 0) msg.push(`청구액보다 ${(-remain).toLocaleString("ko-KR")}원 더 냈어요.`);
+  return { ok: msg.join(" "), at: Date.now() };
+}

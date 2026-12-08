@@ -49,7 +49,10 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
           </div>
         )}
         {a.note && <div className="note-box">📝 {a.note}</div>}
-        {!a.archived_at && (
+        {!a.archived_at && a.type === "card" && (
+          <Link href={`/assets/${a.id}/pay`} className="btn" style={{ marginTop: 10 }}>💳 대금결제</Link>
+        )}
+        {!a.archived_at && a.type !== "card" && (
           <div className="btn-row" style={{ marginTop: 4 }}>
             <Link href={`/assets/transfer?from=${a.id}`} className="btn secondary">보내기</Link>
             <Link href={`/assets/transfer?to=${a.id}`} className="btn secondary">받기</Link>
