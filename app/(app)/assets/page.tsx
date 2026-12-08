@@ -76,13 +76,13 @@ export default async function AssetsPage() {
 
       <div style={{ marginTop: 20 }}><MaturityBanner accounts={accounts} today={today} /></div>
 
-      <div className="grid grid-2" style={{ marginTop: 20 }}>
-        {sections.map(({ major, subs, direct }) => {
+      {(() => {
+        const cards = sections.map(({ major, subs, direct }) => {
           const k = kindInfo(major.kind);
           const all = [...direct, ...subs.flatMap((s) => s.list)];
           const total = all.reduce((s, a) => s + a.balance, 0);
           return (
-            <section key={major.id} className="section" style={{ marginBottom: 0 }}>
+            <section key={major.id} className="section">
               <div className="section-title">
                 <span>{k.icon} {major.name} · {won(total)}</span>
                 <Link href={`/assets/new?group=${major.id}`}>추가</Link>
@@ -103,15 +103,26 @@ export default async function AssetsPage() {
               </div>
             </section>
           );
-        })}
-
-        {orphans.length > 0 && (
-          <section className="section">
-            <div className="section-title"><span>분류 없음</span></div>
-            <div className="list">{orphans.map((a) => row(a, false))}</div>
-          </section>
-        )}
-      </div>
+        });
+        if (orphans.length > 0) {
+          cards.push(
+            <section key="orphans" className="section">
+              <div className="section-title"><span>분류 없음</span></div>
+              <div className="list">{orphans.map((a) => row(a, false))}</div>
+            </section>
+          );
+        }
+        // 휴대폰: 한 줄로 순서대로 / 태블릿·데스크톱: 왼쪽·오른쪽 칸을 따로 위로 붙여 쌓기
+        return (
+          <div style={{ marginTop: 20 }}>
+            <div className="stack-1">{cards}</div>
+            <div className="stack-2">
+              <div className="stack-col">{cards.filter((_, i) => i % 2 === 0)}</div>
+              <div className="stack-col">{cards.filter((_, i) => i % 2 === 1)}</div>
+            </div>
+          </div>
+        );
+      })()}
 
       {archived.length > 0 && (
         <details className="section" style={{ marginTop: 12 }}>
