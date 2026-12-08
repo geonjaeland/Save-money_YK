@@ -454,3 +454,7 @@ a.cell:active, button.cell:active { background: var(--tint-soft); }
   .stack-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
   .stack-col { min-width: 0; display: flex; flex-direction: column; }
 }
+
+/* 원형도표 조각 위 퍼센트 */
+.donut { width: 150px; height: 150px; }
+.donut-pct { position: absolute; z-index: 2; transform: translate(-50%, -50%); font-size: 10.5px; font-weight: 700; color: var(--label); line-height: 1; pointer-events: none; text-shadow: 0 0 3px rgba(255,255,255,0.9); }

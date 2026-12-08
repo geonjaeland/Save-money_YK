@@ -8,6 +8,7 @@ import { loadAssets, assetTotals, ddayLabel } from "@/lib/assets";
 import MaturityBanner from "@/components/maturity-banner";
 import { loadBudgets } from "@/lib/budget";
 import { TX_COLUMNS, type Tx } from "@/lib/data";
+import DonutLabels from "@/components/donut-labels";
 import PageHeader from "@/components/page-header";
 import TxList from "@/components/tx-list";
 import { IconSearch, IconChevronLeft, IconChevronRight } from "@/components/icons";
@@ -109,6 +110,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <>
               <div className="donut-wrap" style={{ marginBottom: 12 }}>
                 <div className="donut" style={{ background: donutBg }}>
+                  <DonutLabels values={majorRows.map((r) => r.amount)} />
                   <div className="donut-center">지출<strong>{shortWon(expense)}</strong></div>
                 </div>
                 <div className="stack" style={{ flex: 1, minWidth: 0 }}>

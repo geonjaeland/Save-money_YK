@@ -46,8 +46,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // 개발 모드에서 이미 로그인됐는데 /login 에 오면 홈으로 (세션 쿠키도 함께 넘김)
-  if (user && onLogin && DEV_AUTO_LOGIN) {
+  // 이미 로그인됐는데 /login 에 오면 홈으로 (세션 쿠키도 함께 넘김)
+  if (user && onLogin) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     const redirect = NextResponse.redirect(url);
@@ -64,5 +64,5 @@ const DEV_AUTO_LOGIN =
     : null;
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

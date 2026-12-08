@@ -6,6 +6,7 @@ import { won, shortWon, pickMonth, monthRange, monthLabel } from "@/lib/format";
 import { loadBudgets } from "@/lib/budget";
 import { loadCategories } from "@/lib/categories";
 import { fetchAll } from "@/lib/data";
+import DonutLabels from "@/components/donut-labels";
 import PageHeader from "@/components/page-header";
 import { IconChevronLeft, IconChevronRight } from "@/components/icons";
 import BudgetForm from "./budget-form";
@@ -117,6 +118,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
           <div className="card-title"><h2>지출 구성</h2></div>
           <div className="donut-wrap">
             <div className="donut" style={{ background: donutBg }}>
+                  <DonutLabels values={majorRows.map(([, v]) => v.amount)} />
               <div className="donut-center">지출<strong>{shortWon(totalExpense)}</strong></div>
             </div>
             <div className="stack" style={{ flex: 1, minWidth: 0 }}>

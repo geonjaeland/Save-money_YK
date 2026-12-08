@@ -36,3 +36,21 @@ export function donutGradient(values: number[]) {
   });
   return `conic-gradient(from -90deg, ${stops.join(", ")})`;
 }
+
+// 도넛 조각 가운데(링 위)에 붙일 퍼센트 라벨 위치. 너무 작은 조각(4% 미만)은 생략
+export function donutLabels(values: number[], radiusPct = 42) {
+  const total = values.reduce((s, v) => s + Math.max(0, v), 0);
+  if (!total) return [];
+  let acc = 0;
+  const out: { pct: number; left: string; top: string }[] = [];
+  for (const v of values) {
+    if (v <= 0) continue;
+    const mid = (acc + v / 2) / total;
+    acc += v;
+    const pct = Math.round((v / total) * 100);
+    if (pct < 4) continue;
+    const rad = ((-90 + mid * 360) * Math.PI) / 180; // conic-gradient 는 위쪽 기준 시계방향
+    out.push({ pct, left: `${50 + radiusPct * Math.sin(rad)}%`, top: `${50 - radiusPct * Math.cos(rad)}%` });
+  }
+  return out;
+}
