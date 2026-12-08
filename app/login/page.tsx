@@ -109,36 +109,41 @@ export default function LoginPage() {
   }
 
   return (
-    <>
-      <h1>Save money_YK</h1>
+    <main className="public-main">
+      <div style={{ textAlign: "center", margin: "24px 0 32px" }}>
+        <div style={{ fontSize: 56 }}>🐷</div>
+        <h1 style={{ fontFamily: "var(--font-display)", fontWeight: 400, fontSize: 32 }}>Save money</h1>
+        <p className="muted" style={{ fontSize: 15 }}>우리 가족 가계부</p>
+      </div>
 
       {google !== "off" && (
-        <div className="card">
-          <button type="button" onClick={startGoogle} disabled={google !== "on"} style={{ marginTop: 0 }}>
+        <div className="section">
+          <button type="button" className="btn" onClick={startGoogle} disabled={google !== "on"}>
             {google === "checking" ? "확인 중…" : google === "redirecting" ? "구글 계정으로 로그인하는 중…" : "Google 계정으로 계속하기"}
           </button>
           {!showEmail && (
-            <button type="button" className="text-button" style={{ width: "100%" }} onClick={() => setShowEmail(true)}>
+            <button type="button" className="btn secondary" onClick={() => setShowEmail(true)}>
               이메일로 로그인
             </button>
           )}
         </div>
       )}
 
-      {message && <p className="error">{message}</p>}
+      {message && <p className="error" style={{ textAlign: "center" }}>{message}</p>}
 
       {showEmail && (
         <form className="card" onSubmit={onSubmit}>
-          <label htmlFor="email">이메일</label>
-          <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          <label htmlFor="password">비밀번호 (6자 이상)</label>
-          <input id="password" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} />
-          <button type="submit" disabled={loading}>{mode === "login" ? "로그인" : "회원가입"}</button>
-          <button type="button" className="secondary" onClick={() => setMode(mode === "login" ? "signup" : "login")}>
+          <label className="label" htmlFor="email" style={{ marginTop: 0 }}>이메일</label>
+          <input id="email" className="input" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <label className="label" htmlFor="password">비밀번호 (6자 이상)</label>
+          <input id="password" className="input" type="password" required minLength={6} autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <button type="submit" className="btn" disabled={loading}>{mode === "login" ? "로그인" : "회원가입"}</button>
+          <button type="button" className="btn secondary" onClick={() => setMode(mode === "login" ? "signup" : "login")}>
             {mode === "login" ? "처음이에요 (회원가입)" : "이미 계정이 있어요 (로그인)"}
           </button>
         </form>
       )}
-    </>
+      <p className="muted" style={{ textAlign: "center", marginTop: 24 }}>가족으로 등록된 계정만 들어올 수 있어요.</p>
+    </main>
   );
 }

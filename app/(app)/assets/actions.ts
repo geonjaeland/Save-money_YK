@@ -1,0 +1,195 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireHousehold } from "@/lib/household";
+import { UUID } from "@/lib/data";
+
+export type ActionState = { error?: string; ok?: string; at?: number };
+type Result = { error?: string; message?: string };
+
+const KINDS = ["cash", "bank", "card", "savings", "investment", "loan"];
+const signedInt = (v: FormDataEntryValue | null) => {
+  const s = String(v ?? "").trim();
+  const n = Number(s.replace(/[^0-9]/g, "")) || 0;
+  return s.startsWith("-") ? -n : n;
+};
+const refresh = () => revalidatePath("/", "layout");
+
+// ---------------------------------------------------------------- 계좌 · 카드
+// 저장 (id 가 있으면 수정). 분류(group)를 고르면 종류(type)는 분류를 따라감
+export async function saveAccount(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase, householdId, members } = await requireHousehold();
+  const id = String(fd.get("id") ?? "");
+  const name = String(fd.get("name") ?? "").trim().slice(0, 30);
+  const groupId = String(fd.get("group_id") ?? "");
+  const ownerId = String(fd.get("owner_id") ?? "");
+  const initial = signedInt(fd.get("initial_balance"));
+
+  if (id && !UUID.test(id)) return { error: "잘못된 요청이에요." };
+  if (!name) return { error: "이름을 입력해 주세요." };
+  if (!UUID.test(groupId)) return { error: "분류를 선택해 주세요." };
+  if (ownerId && !members.some((m) => m.user_id === ownerId)) return { error: "사용자를 다시 선택해 주세요." };
+  if (!Number.isSafeInteger(initial)) return { error: "금액을 확인해 주세요." };
+
+  const { data: group } = await supabase.from("asset_groups").select("id, kind").eq("household_id", householdId).eq("id", groupId).maybeSingle();
+  if (!group || !KINDS.includes(group.kind)) return { error: "분류를 다시 선택해 주세요." };
+
+  const row = { name, type: group.kind, group_id: group.id, owner_id: ownerId || null, initial_balance: initial };
+  const { data, error } = id
+    ? await supabase.from("accounts").update(row).eq("id", id).eq("household_id", householdId).select("id").single()
+    : await supabase.from("accounts").insert({ ...row, household_id: householdId }).select("id").single();
+  if (error) return { error: error.message };
+  refresh();
+  redirect(id ? `/assets/${data.id}` : "/assets");
+}
+
+// 삭제: 내역이 없으면 완전히 삭제, 있으면 숨김(기록 보존)
+export async function deleteAccount(id: string): Promise<Result> {
+  if (!UUID.test(id)) return { error: "잘못된 요청이에요." };
+  const { supabase, householdId } = await requireHousehold();
+  const { count, error: countError } = await supabase
+    .from("transactions").select("id", { count: "exact", head: true })
+    .eq("household_id", householdId).or(`account_id.eq.${id},to_account_id.eq.${id}`);
+  if (countError) return { error: countError.message };
+
+  if (!count) {
+    const { error } = await supabase.from("accounts").delete().eq("id", id).eq("household_id", householdId);
+    if (error) return { error: error.message };
+    refresh();
+    redirect("/assets");
+  }
+  const { error } = await supabase.from("accounts").update({ archived_at: new Date().toISOString() }).eq("id", id).eq("household_id", householdId);
+  if (error) return { error: error.message };
+  // 이 계좌를 쓰는 반복 내역은 멈춤
+  await supabase.from("recurring_rules").update({ active: false }).eq("household_id", householdId).or(`account_id.eq.${id},to_account_id.eq.${id}`);
+  refresh();
+  return { message: `내역이 ${count}건 있어서 기록은 남기고 숨겼어요. 자산 화면 맨 아래 ‘숨긴 항목’에서 되살릴 수 있어요.` };
+}
+
+export async function restoreAccount(id: string): Promise<Result> {
+  if (!UUID.test(id)) return { error: "잘못된 요청이에요." };
+  const { supabase, householdId } = await requireHousehold();
+  const { error } = await supabase.from("accounts").update({ archived_at: null }).eq("id", id).eq("household_id", householdId);
+  if (error) return { error: error.message };
+  refresh();
+  return { message: "되살렸어요." };
+}
+
+// ---------------------------------------------------------------- 계좌 간 이체
+export async function transferMoney(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase, householdId } = await requireHousehold();
+  const from = String(fd.get("from") ?? "");
+  const to = String(fd.get("to") ?? "");
+  const amount = Number(String(fd.get("amount") ?? "").replace(/[^0-9]/g, ""));
+  const date = String(fd.get("date") ?? "");
+  const memo = String(fd.get("memo") ?? "").trim().slice(0, 200);
+
+  if (!UUID.test(from) || !UUID.test(to)) return { error: "보내는 계좌와 받는 계좌를 선택해 주세요." };
+  if (from === to) return { error: "서로 다른 계좌를 선택해 주세요." };
+  if (!amount || !Number.isSafeInteger(amount)) return { error: "금액을 입력해 주세요." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "날짜를 확인해 주세요." };
+
+  const { data: found } = await supabase.from("accounts").select("id, name")
+    .eq("household_id", householdId).is("archived_at", null).in("id", [from, to]);
+  if (!found || found.length !== 2) return { error: "계좌를 다시 선택해 주세요." };
+
+  const { error } = await supabase.from("transactions").insert({
+    household_id: householdId, type: "transfer", amount, date, account_id: from, to_account_id: to, memo: memo || null,
+  });
+  if (error) return { error: error.message };
+  const nameOf = (id: string) => found.find((a) => a.id === id)?.name;
+  refresh();
+  return { ok: `${nameOf(from)} → ${nameOf(to)} ${amount.toLocaleString("ko-KR")}원 옮겼어요.`, at: Date.now() };
+}
+
+// ---------------------------------------------------------------- 자산 분류 (대분류-소분류)
+export async function addGroup(name: string, kind: string, parentId: string | null): Promise<Result> {
+  const trimmed = name.trim().slice(0, 20);
+  if (!trimmed) return { error: "이름을 입력해 주세요." };
+  const { supabase, householdId } = await requireHousehold();
+
+  let groupKind = kind;
+  if (parentId) {
+    if (!UUID.test(parentId)) return { error: "잘못된 요청이에요." };
+    const { data: parent } = await supabase.from("asset_groups").select("kind, parent_id").eq("household_id", householdId).eq("id", parentId).maybeSingle();
+    if (!parent || parent.parent_id) return { error: "대분류를 다시 선택해 주세요." };
+    groupKind = parent.kind;
+  } else if (!KINDS.includes(kind)) return { error: "종류를 선택해 주세요." };
+
+  let q = supabase.from("asset_groups").select("sort_order").eq("household_id", householdId);
+  q = parentId ? q.eq("parent_id", parentId) : q.is("parent_id", null);
+  const { data: last } = await q.order("sort_order", { ascending: false }).limit(1).maybeSingle();
+
+  const { error } = await supabase.from("asset_groups").insert({
+    household_id: householdId, name: trimmed, kind: groupKind, parent_id: parentId, sort_order: (last?.sort_order ?? 0) + 1,
+  });
+  if (error) return { error: error.message };
+  refresh();
+  return {};
+}
+
+export async function renameGroup(id: string, name: string): Promise<Result> {
+  const trimmed = name.trim().slice(0, 20);
+  if (!UUID.test(id)) return { error: "잘못된 요청이에요." };
+  if (!trimmed) return { error: "이름을 입력해 주세요." };
+  const { supabase, householdId } = await requireHousehold();
+  const { error } = await supabase.from("asset_groups").update({ name: trimmed }).eq("id", id).eq("household_id", householdId);
+  if (error) return { error: error.message };
+  refresh();
+  return {};
+}
+
+// 소분류 삭제 → 그 안의 계좌는 대분류로. 대분류 삭제 → 같은 종류의 다른 대분류로 (없으면 분류 없음)
+export async function deleteGroup(id: string): Promise<Result> {
+  if (!UUID.test(id)) return { error: "잘못된 요청이에요." };
+  const { supabase, householdId } = await requireHousehold();
+  const { data: g } = await supabase.from("asset_groups").select("id, kind, parent_id").eq("household_id", householdId).eq("id", id).maybeSingle();
+  if (!g) return { error: "이미 지워졌어요." };
+
+  if (g.parent_id) {
+    const { error } = await supabase.from("accounts").update({ group_id: g.parent_id }).eq("household_id", householdId).eq("group_id", id);
+    if (error) return { error: error.message };
+  } else {
+    const { data: subs } = await supabase.from("asset_groups").select("id").eq("household_id", householdId).eq("parent_id", id);
+    const ids = [id, ...(subs ?? []).map((s) => s.id)];
+    const { data: other } = await supabase.from("asset_groups").select("id")
+      .eq("household_id", householdId).eq("kind", g.kind).is("parent_id", null).neq("id", id).order("sort_order").limit(1).maybeSingle();
+    const { error } = await supabase.from("accounts").update({ group_id: other?.id ?? null }).eq("household_id", householdId).in("group_id", ids);
+    if (error) return { error: error.message };
+  }
+  const { error } = await supabase.from("asset_groups").delete().eq("id", id).eq("household_id", householdId);
+  if (error) return { error: error.message };
+  refresh();
+  return {};
+}
+
+// 순서 바꾸기 (위/아래)
+export async function moveGroup(id: string, dir: -1 | 1): Promise<Result> {
+  if (!UUID.test(id)) return { error: "잘못된 요청이에요." };
+  const { supabase, householdId } = await requireHousehold();
+  const { data: g } = await supabase.from("asset_groups").select("id, parent_id").eq("household_id", householdId).eq("id", id).maybeSingle();
+  if (!g) return {};
+  let q = supabase.from("asset_groups").select("id, sort_order").eq("household_id", householdId);
+  q = g.parent_id ? q.eq("parent_id", g.parent_id) : q.is("parent_id", null);
+  const { data: siblings } = await q.order("sort_order").order("created_at");
+  const list = siblings ?? [];
+  const i = list.findIndex((s) => s.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return {};
+  [list[i], list[j]] = [list[j], list[i]];
+  await Promise.all(list.map((s, k) => supabase.from("asset_groups").update({ sort_order: k + 1 }).eq("id", s.id).eq("household_id", householdId)));
+  refresh();
+  return {};
+}
+
+// 분류 편집기(TreeEditor)용
+export async function groupAddSub(parentId: string, name: string): Promise<Result> {
+  return addGroup(name, "", parentId);
+}
+export async function groupAddMajor(name: string, _icon: string, _color: string, kind: string): Promise<Result> {
+  return addGroup(name, kind, null);
+}
+export async function groupUpdate(id: string, name: string): Promise<Result> {
+  return renameGroup(id, name);
+}

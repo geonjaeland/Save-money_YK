@@ -40,3 +40,24 @@ export function commaDigits(value: string) {
   const digits = value.replace(/[^0-9]/g, "").slice(0, 15);
   return digits ? Number(digits).toLocaleString("ko-KR") : "";
 }
+
+// 부호 붙인 금액: +12,345 / -12,345
+export function signedWon(amount: number) {
+  return `${amount > 0 ? "+" : amount < 0 ? "-" : ""}${Math.abs(amount).toLocaleString("ko-KR")}원`;
+}
+
+// 짧은 금액: 12,345,678 → "1,235만"
+export function shortWon(amount: number) {
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? "-" : "";
+  if (abs >= 100_000_000) return `${sign}${(abs / 100_000_000).toFixed(abs >= 1_000_000_000 ? 0 : 1)}억`;
+  if (abs >= 10_000) return `${sign}${Math.round(abs / 10_000).toLocaleString("ko-KR")}만`;
+  return `${sign}${abs.toLocaleString("ko-KR")}`;
+}
+
+// 입력칸: 앞의 - 를 허용하는 금액 (대출·카드 시작 잔액용)
+export function commaSigned(value: string) {
+  const neg = value.trim().startsWith("-");
+  const d = commaDigits(value);
+  return d ? `${neg ? "-" : ""}${d}` : neg ? "-" : "";
+}

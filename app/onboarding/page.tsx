@@ -27,29 +27,29 @@ export default function OnboardingPage() {
   }
 
   return (
-    <>
-      <h1>가계부 시작하기</h1>
+    <main className="public-main">
+      <h1 style={{ fontFamily: "var(--font-display)", fontWeight: 400, fontSize: 30, margin: "8px 4px 20px" }}>가계부 시작하기</h1>
 
-      <div className="card">
-        <label htmlFor="nickname">가족 안에서 쓸 내 이름</label>
-        <input id="nickname" placeholder="예: 엄마, 아빠, 민수" value={nickname} onChange={(e) => setNickname(e.target.value)} />
+      <div className="card section">
+        <label className="label" htmlFor="nickname" style={{ marginTop: 0 }}>가족 안에서 쓸 내 이름</label>
+        <input id="nickname" className="input" placeholder="예: 엄마, 아빠, 민수" value={nickname} onChange={(e) => setNickname(e.target.value)} />
       </div>
 
-      <div className="card">
-        <strong>새 가계부 만들기</strong>
-        <label htmlFor="hname">가계부 이름</label>
-        <input id="hname" value={householdName} onChange={(e) => setHouseholdName(e.target.value)} />
-        <button onClick={() => run("create_household")}>만들기</button>
-      </div>
-
-      <div className="card">
+      <div className="card section">
         <strong>가족 가계부에 참여하기</strong>
-        <label htmlFor="code">초대 코드 (8자리)</label>
-        <input id="code" value={code} onChange={(e) => setCode(e.target.value)} />
-        <button className="secondary" onClick={() => run("join_household")}>참여하기</button>
+        <label className="label" htmlFor="code">초대 코드 (8자리)</label>
+        <input id="code" className="input" value={code} onChange={(e) => setCode(e.target.value.trim())} />
+        <button className="btn" onClick={() => run("join_household")}>참여하기</button>
+      </div>
+
+      <div className="card section">
+        <strong>새 가계부 만들기</strong>
+        <label className="label" htmlFor="hname">가계부 이름</label>
+        <input id="hname" className="input" value={householdName} onChange={(e) => setHouseholdName(e.target.value)} />
+        <button className="btn secondary" onClick={() => run("create_household")}>만들기</button>
       </div>
 
       {error && <p className="error">{error}</p>}
-    </>
+    </main>
   );
 }
