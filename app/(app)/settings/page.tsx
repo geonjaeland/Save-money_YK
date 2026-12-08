@@ -1,4 +1,5 @@
 // 설정: 가계부 · 가족 · 분류/자산/반복/예산/내보내기 바로가기 · 로그아웃
+import { soft, tintBg } from "@/lib/colors";
 import Link from "next/link";
 import { requireHousehold } from "@/lib/household";
 import PageHeader from "@/components/page-header";
@@ -29,7 +30,7 @@ export default async function SettingsPage() {
             <div className="list">
               {LINKS.map((l) => (
                 <Link key={l.href} href={l.href} className="cell">
-                  <span className="ico" style={{ background: l.color + "22" }}>{l.icon}</span>
+                  <span className="ico" style={{ background: tintBg(l.color) }}>{l.icon}</span>
                   <span className="cell-main"><div className="cell-title">{l.label}</div><div className="cell-sub">{l.sub}</div></span>
                   <IconChevronRight className="chev" />
                 </Link>

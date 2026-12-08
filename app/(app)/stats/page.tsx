@@ -1,4 +1,5 @@
 // 통계: 6개월 추이 · 대분류별 지출(소분류 포함) · 예산 대비 · 사람별 지출 · 예산 설정
+import { soft, tintBg } from "@/lib/colors";
 import Link from "next/link";
 import { requireHousehold } from "@/lib/household";
 import { won, shortWon, pickMonth, monthRange, monthLabel } from "@/lib/format";
@@ -71,7 +72,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   const stops = majorRows.filter(([, v]) => v.amount > 0).map(([id, v]) => {
     const from = accPct;
     accPct += (v.amount / totalExpense) * 100;
-    return `${tree.byId.get(id)?.color ?? "#8E8E93"} ${from}% ${accPct}%`;
+    return `${soft(tree.byId.get(id)?.color, 70)} ${from}% ${accPct}%`;
   });
   const donutBg = stops.length ? `conic-gradient(${stops.join(", ")})` : "var(--fill)";
 
@@ -129,7 +130,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                 const c = tree.byId.get(id);
                 return (
                   <div key={id || "none"} className="row" style={{ fontSize: 14 }}>
-                    <span style={{ display: "flex", alignItems: "center", gap: 6 }}><span className="dot" style={{ background: c?.color ?? "#8E8E93" }} />{c?.name ?? "미분류"}</span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 6 }}><span className="dot" style={{ background: soft(c?.color, 70) }} />{c?.name ?? "미분류"}</span>
                     <span className="muted">{Math.round((v.amount / totalExpense) * 100)}%</span>
                   </div>
                 );
@@ -149,7 +150,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
               return (
                 <details key={id || "none"} className="disclosure">
                   <summary className="cell">
-                    <span className="ico" style={{ background: `${c?.color ?? "#8E8E93"}22` }}>{c?.icon || "🧾"}</span>
+                    <span className="ico" style={{ background: tintBg(c?.color) }}>{c?.icon || "🧾"}</span>
                     <span className="cell-main">
                       <div className="cell-title">{c?.name ?? "미분류"} <span className="muted">{totalExpense ? Math.round((v.amount / totalExpense) * 100) : 0}%</span></div>
                       {limit !== undefined ? (
@@ -158,7 +159,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                           <div className={`cell-sub${v.amount > limit ? " expense" : ""}`}>예산 {won(limit)} · {v.amount > limit ? `${won(v.amount - limit)} 초과` : `${won(limit - v.amount)} 남음`}</div>
                         </>
                       ) : (
-                        <div className="bar"><span style={{ width: `${majorRows[0][1].amount ? (v.amount / majorRows[0][1].amount) * 100 : 0}%`, background: c?.color }} /></div>
+                        <div className="bar"><span style={{ width: `${majorRows[0][1].amount ? (v.amount / majorRows[0][1].amount) * 100 : 0}%`, background: soft(c?.color) }} /></div>
                       )}
                     </span>
                     <span className="cell-value">{won(v.amount)}</span>

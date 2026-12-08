@@ -1,4 +1,5 @@
 // 반복 내역: 월 반복 지출 · 수입 · 자동 이체
+import { soft, tintBg } from "@/lib/colors";
 import Link from "next/link";
 import { requireHousehold } from "@/lib/household";
 import { loadCategories } from "@/lib/categories";
@@ -83,7 +84,7 @@ export default async function RecurringPage() {
                 const where = type === "transfer" ? `${accName.get(r.account_id) ?? "?"} → ${accName.get(r.to_account_id ?? "") ?? "?"}` : `${tree.label(r.category_id)} · ${accName.get(r.account_id) ?? "?"}`;
                 return (
                   <div key={r.id} className={`cell${r.active ? "" : " off"}`}>
-                    <span className="ico" style={{ background: `${major?.color ?? "#8E8E93"}22` }}>{type === "transfer" ? "🔁" : major?.icon || "🧾"}</span>
+                    <span className="ico" style={{ background: tintBg(major?.color) }}>{type === "transfer" ? "🔁" : major?.icon || "🧾"}</span>
                     <Link href={`/recurring/${r.id}`} className="cell-main" style={{ color: "inherit" }}>
                       <div className="cell-title">{name}</div>
                       <div className="cell-sub">매월 {r.day_of_month === 31 ? "말일" : `${r.day_of_month}일`} · {where}</div>

@@ -1,4 +1,5 @@
 // 내역 목록 (날짜별로 묶어서 보여줌)
+import { soft, tintBg } from "@/lib/colors";
 import Link from "next/link";
 import type { Tx } from "@/lib/data";
 import type { CategoryTree } from "@/lib/categories";
@@ -68,7 +69,7 @@ function TxRow({ t, tree, accountName, memberName, showDate }: {
 
   return (
     <Link href={`/tx/${t.id}`} className="cell">
-      <span className="ico" style={{ background: `${color}22` }}>{icon}</span>
+      <span className="ico" style={{ background: tintBg(color) }}>{icon}</span>
       <div className="cell-main">
         <div className="cell-title">
           {title}

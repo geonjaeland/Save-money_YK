@@ -1,4 +1,5 @@
 // 자산: 순자산 · 대분류(은행/카드/저축/투자/대출/현금) → 소분류 → 계좌
+import { soft, tintBg } from "@/lib/colors";
 import Link from "next/link";
 import { requireHousehold } from "@/lib/household";
 import { loadAssets, assetTotals, kindInfo, ddayLabel, daysUntil, type AccountRow } from "@/lib/assets";
@@ -92,7 +93,7 @@ export default async function AssetsPage() {
                 {subs.filter((s) => s.list.length > 0).map(({ sub, list }) => (
                   <div key={sub.id}>
                     <div className="cell">
-                      <span className="ico sm" style={{ background: `${k.color}22` }}>{k.icon}</span>
+                      <span className="ico sm" style={{ background: tintBg(k.color) }}>{k.icon}</span>
                       <span className="cell-main"><div className="cell-title"><strong>{sub.name}</strong></div></span>
                       <span className={`cell-value${list.reduce((s, a) => s + a.balance, 0) < 0 ? " expense" : ""}`}>{won(list.reduce((s, a) => s + a.balance, 0))}</span>
                     </div>

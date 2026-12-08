@@ -1,4 +1,5 @@
 // 만기 알림: 만기가 지났거나 30일 안에 오는 저축·투자 계좌
+import { soft, tintBg } from "@/lib/colors";
 import Link from "next/link";
 import { daysUntil, ddayLabel, type AccountRow } from "@/lib/assets";
 import { won } from "@/lib/format";
@@ -18,7 +19,7 @@ export default function MaturityBanner({ accounts, today, within = 30 }: { accou
           const due = daysUntil(a.maturity_date!, today) <= 0;
           return (
             <Link key={a.id} href={due ? `/assets/${a.id}/mature` : `/assets/${a.id}`} className="cell">
-              <span className="ico" style={{ background: due ? "#FF950033" : "#34C75922" }}>{due ? "🔔" : "🐷"}</span>
+              <span className="ico" style={{ background: tintBg(due ? "#FF9500" : "#34C759") }}>{due ? "🔔" : "🐷"}</span>
               <span className="cell-main">
                 <div className="cell-title">{a.name}</div>
                 <div className={`cell-sub${due ? " due" : ""}`}>

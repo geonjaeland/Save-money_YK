@@ -1,6 +1,7 @@
 "use client";
 
 // 대분류-소분류 편집기 (지출/수입 분류, 자산 분류 공용)
+import { soft, tintBg } from "@/lib/colors";
 import { useState, useTransition } from "react";
 
 export type TreeNode = { id: string; name: string; icon?: string; color?: string; count?: number; note?: string; confirm: string };
@@ -58,7 +59,7 @@ function Row({ node, major, actions, styled, first, last }: {
   if (!editing) {
     return (
       <div className={`cell${major ? "" : " indent"}`}>
-        {major && <span className="ico" style={{ background: `${node.color ?? "#8E8E93"}22` }}>{node.icon || "📁"}</span>}
+        {major && <span className="ico" style={{ background: tintBg(node.color) }}>{node.icon || "📁"}</span>}
         <span className="cell-main">
           <div className="cell-title">{major ? <strong>{node.name}</strong> : node.name}</div>
           {(node.count !== undefined || node.note) && (
