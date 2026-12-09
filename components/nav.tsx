@@ -8,10 +8,10 @@ import { IconHome, IconList, IconWallet, IconChart, IconGear, IconPlan, IconRepe
 
 const ITEMS = [
   { href: "/", label: "홈", Icon: IconHome, match: (p: string) => p === "/" || p.startsWith("/search") },
+  { href: "/stats", label: "통계", Icon: IconChart, match: (p: string) => p.startsWith("/stats") },
   { href: "/history", label: "내역", Icon: IconList, match: (p: string) => /^\/(history|new|tx)/.test(p) },
   { href: "/assets", label: "자산", Icon: IconWallet, match: (p: string) => p.startsWith("/assets") },
   { href: "/plan", label: "계획", Icon: IconPlan, match: (p: string) => p.startsWith("/plan") },
-  { href: "/stats", label: "통계", Icon: IconChart, match: (p: string) => p.startsWith("/stats") },
   { href: "/recurring", label: "반복", Icon: IconRepeat, match: (p: string) => p.startsWith("/recurring"), wide: true },
   { href: "/export", label: "내보내기", Icon: IconDownload, match: (p: string) => p.startsWith("/export"), wide: true },
   { href: "/settings", label: "설정", Icon: IconGear, match: (p: string) => p.startsWith("/settings") },
