@@ -9,7 +9,8 @@ import { IconPlus, IconChevronRight, IconFolder } from "@/components/icons";
 
 const pct = (v: number, total: number) => (total ? Math.round((v / total) * 100) : 0);
 
-export default async function PlanPage() {
+export default async function PlanPage({ searchParams }: { searchParams: Promise<{ who?: string }> }) {
+  const { who: whoParam } = await searchParams;
   const { supabase, householdId, members } = await requireHousehold();
   const [plans, tree] = await Promise.all([loadPlans(supabase, householdId), loadPlanCategories(supabase, householdId)]);
   const month = todayKST().slice(0, 7);
@@ -31,9 +32,16 @@ export default async function PlanPage() {
     ...members.map((m) => ({ key: m.user_id, name: m.nickname })),
     { key: "", name: "공동" },
   ].map((who, i) => {
-    const list = active.filter((p) => (p.member_id ?? "") === who.key);
-    return { ...who, color: pastelAt(i), list, sum: list.reduce((s, p) => s + p.amount, 0) };
-  }).filter((x) => x.list.length > 0);
+    const mine = (p: Plan) => (p.member_id ?? "") === who.key;
+    const list = active.filter(mine);
+    return { ...who, color: pastelAt(i), list, upcoming: upcoming.filter(mine), ended: ended.filter(mine), sum: list.reduce((s, p) => s + p.amount, 0) };
+  });
+  // 막대에는 이번 달 금액이 있는 사람만, 탭에는 계획이 하나라도 있는 사람 (없으면 구성원 모두)
+  const barPeople = people.filter((x) => x.list.length > 0);
+  const withAny = people.filter((x) => x.list.length + x.upcoming.length + x.ended.length > 0);
+  const tabs = withAny.length > 0 ? withAny : people.filter((x) => x.key);
+  const tabKey = (key: string) => key || "shared";
+  const sel = tabs.find((x) => tabKey(x.key) === whoParam) ?? tabs[0];
 
   // 대분류별로 묶기: 왼쪽에 대분류 칸, 오른쪽에 항목들 (표처럼)
   const grouped = (list: Plan[], base: number, color?: string) => {
@@ -96,11 +104,11 @@ export default async function PlanPage() {
                 <span key={c.key || "none"}><i className="dot" style={{ background: c.color }} />{c.name} {shortWon(c.sum)} · {pct(c.sum, total)}%</span>
               ))}
             </div>
-            {people.length > 1 && (
+            {barPeople.length > 1 && (
               <>
                 <div className="label" style={{ marginTop: 14 }}>사람별</div>
-                <div className="plan-bar sm" role="img" aria-label={people.map((x) => `${x.name} ${pct(x.sum, total)}%`).join(", ")}>
-                  {people.map((x) => (
+                <div className="plan-bar sm" role="img" aria-label={barPeople.map((x) => `${x.name} ${pct(x.sum, total)}%`).join(", ")}>
+                  {barPeople.map((x) => (
                     <span key={x.key || "shared"} style={{ width: `${(x.sum / total) * 100}%`, background: x.color }}>
                       {pct(x.sum, total) >= 10 && `${x.name} ${pct(x.sum, total)}%`}
                     </span>
@@ -114,26 +122,38 @@ export default async function PlanPage() {
         )}
       </div>
 
-      <div className="grid grid-2">
-        {people.map((x) => (
-          <section key={x.key || "shared"} className="section">
-            <div className="section-title"><span><i className="dot" style={{ background: x.color, marginRight: 6 }} />{x.name} · 월 {won(x.sum)} ({pct(x.sum, total)}%)</span></div>
-            {grouped(x.list, x.sum, x.color)}
-          </section>
-        ))}
-      </div>
-
-      {upcoming.length > 0 && (
-        <section className="section">
-          <div className="section-title"><span>예정된 계획</span></div>
-          {grouped(upcoming, 0)}
-        </section>
+      {/* 사람 탭: 고른 사람의 계획만 보여서 휴대폰에서도 짧게 */}
+      {tabs.length > 1 && (
+        <div className="segmented section" role="tablist">
+          {tabs.map((x) => (
+            <Link key={tabKey(x.key)} href={`/plan?who=${tabKey(x.key)}`} scroll={false} role="tab"
+              aria-selected={x === sel} className={x === sel ? "active" : ""}>
+              {x.name}
+            </Link>
+          ))}
+        </div>
       )}
-      {ended.length > 0 && (
-        <details className="section">
-          <summary className="section-title" style={{ cursor: "pointer" }}><span>끝난 계획 {ended.length}개</span></summary>
-          {grouped(ended, 0)}
-        </details>
+
+      {sel && (
+        <>
+          <section className="section">
+            <div className="section-title"><span><i className="dot" style={{ background: sel.color, marginRight: 6 }} />{sel.name} · 월 {won(sel.sum)}{total > 0 && ` (${pct(sel.sum, total)}%)`}</span></div>
+            {sel.list.length > 0 ? grouped(sel.list, sel.sum, sel.color) : <div className="list"><div className="empty" style={{ padding: 16 }}>이번 달에 낼 계획이 없어요.</div></div>}
+          </section>
+
+          {sel.upcoming.length > 0 && (
+            <section className="section">
+              <div className="section-title"><span>예정된 계획</span></div>
+              {grouped(sel.upcoming, 0)}
+            </section>
+          )}
+          {sel.ended.length > 0 && (
+            <details className="section">
+              <summary className="section-title" style={{ cursor: "pointer" }}><span>끝난 계획 {sel.ended.length}개</span></summary>
+              {grouped(sel.ended, 0)}
+            </details>
+          )}
+        </>
       )}
 
       <Link href="/plan/new" className="btn secondary" style={{ marginTop: 8 }}>+ 계획 추가</Link>
