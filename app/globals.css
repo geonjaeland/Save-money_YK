@@ -458,3 +458,12 @@ a.cell:active, button.cell:active { background: var(--tint-soft); }
 /* 원형도표 조각 위 퍼센트 */
 .donut { width: 150px; height: 150px; }
 .donut-pct { position: absolute; z-index: 2; transform: translate(-50%, -50%); font-size: 10.5px; font-weight: 700; color: var(--label); line-height: 1; pointer-events: none; text-shadow: 0 0 3px rgba(255,255,255,0.9); }
+
+/* 날짜 입력도 다른 칸처럼 오른쪽 정렬 (iOS Safari·Chrome 은 기본이 가운데) */
+.field input[type="date"], .field input[type="month"] { display: flex; justify-content: flex-end; text-align: right; }
+.field input[type="date"]::-webkit-date-and-time-value, .field input[type="month"]::-webkit-date-and-time-value { text-align: right; margin: 0; }
+.field input[type="date"]::-webkit-datetime-edit, .field input[type="month"]::-webkit-datetime-edit { padding: 0; }
+
+/* 계획: 사람별 비율 막대 */
+.plan-bar { display: flex; height: 26px; border-radius: 13px; overflow: hidden; margin-top: 12px; gap: 2px; background: rgba(120, 132, 170, 0.08); }
+.plan-bar > span { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--label); min-width: 4px; white-space: nowrap; }

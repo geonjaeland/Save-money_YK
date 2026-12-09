@@ -4,7 +4,8 @@
 import { soft, tintBg } from "@/lib/colors";
 import { useState, useTransition } from "react";
 
-export type TreeNode = { id: string; name: string; icon?: string; color?: string; count?: number; note?: string; confirm: string };
+// extra: 줄 아래에 붙일 내용 (예: 자산 분류 안의 계좌 목록)
+export type TreeNode = { id: string; name: string; icon?: string; color?: string; count?: number; note?: string; confirm: string; extra?: React.ReactNode };
 export type TreeMajor = TreeNode & { subs: TreeNode[] };
 type R = Promise<{ error?: string }>;
 
@@ -30,8 +31,12 @@ export default function TreeEditor({
         <section key={m.id} className="section">
           <div className="list">
             <Row node={m} major actions={actions} styled={styled} first={i === 0} last={i === majors.length - 1} />
+            {m.extra}
             {m.subs.map((s, j) => (
-              <Row key={s.id} node={s} actions={actions} styled={false} first={j === 0} last={j === m.subs.length - 1} />
+              <div key={s.id}>
+                <Row node={s} actions={actions} styled={false} first={j === 0} last={j === m.subs.length - 1} />
+                {s.extra}
+              </div>
             ))}
             <AddSub parentId={m.id} actions={actions} />
           </div>

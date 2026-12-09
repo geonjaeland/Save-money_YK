@@ -35,7 +35,9 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="narrow">
-      <PageHeader title={a.name} sub={`${k.icon} ${path}${a.archived_at ? " · 숨김" : ""}`} back="/assets" backLabel="자산" />
+      <PageHeader title={a.name} sub={`${k.icon} ${path}${a.archived_at ? " · 숨김" : ""}`} back="/assets" backLabel="자산">
+        <Link href={`/assets/${a.id}/edit`} className="btn sm secondary">편집</Link>
+      </PageHeader>
 
       <div className="card hero section">
         <div className="label">현재 잔액</div>

@@ -4,12 +4,13 @@
 //   모바일: 하단 탭 + 떠 있는 추가 버튼 / 태블릿: 왼쪽 아이콘 레일 / 데스크톱: 사이드바
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconHome, IconList, IconWallet, IconChart, IconGear, IconRepeat, IconDownload, IconPlus } from "./icons";
+import { IconHome, IconList, IconWallet, IconChart, IconGear, IconPlan, IconRepeat, IconDownload, IconPlus } from "./icons";
 
 const ITEMS = [
   { href: "/", label: "홈", Icon: IconHome, match: (p: string) => p === "/" || p.startsWith("/search") },
   { href: "/history", label: "내역", Icon: IconList, match: (p: string) => /^\/(history|new|tx)/.test(p) },
   { href: "/assets", label: "자산", Icon: IconWallet, match: (p: string) => p.startsWith("/assets") },
+  { href: "/plan", label: "계획", Icon: IconPlan, match: (p: string) => p.startsWith("/plan") },
   { href: "/stats", label: "통계", Icon: IconChart, match: (p: string) => p.startsWith("/stats") },
   { href: "/recurring", label: "반복", Icon: IconRepeat, match: (p: string) => p.startsWith("/recurring"), wide: true },
   { href: "/export", label: "내보내기", Icon: IconDownload, match: (p: string) => p.startsWith("/export"), wide: true },

@@ -55,3 +55,6 @@ export const IconArrowRight = (p: P) => (
 export const IconFolder = (p: P) => (
   <svg {...base} {...p}><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
 );
+export const IconPlan = (p: P) => (
+  <svg {...base} {...p}><rect x="4" y="4" width="16" height="17" rx="3" /><path d="M8 2.5v3M16 2.5v3M4 9.5h16" /><path d="M8 13.5h5M8 17h8" /></svg>
+);

@@ -1,15 +1,13 @@
-// 통계: 6개월 추이 · 대분류별 지출(소분류 포함) · 예산 대비 · 사람별 지출 · 예산 설정
+// 통계: 6개월 추이 · 대분류별 지출(소분류 포함) · 사람별 지출
 import { tintBg, pastelAt, donutGradient } from "@/lib/colors";
 import Link from "next/link";
 import { requireHousehold } from "@/lib/household";
 import { won, shortWon, pickMonth, monthRange, monthLabel } from "@/lib/format";
-import { loadBudgets } from "@/lib/budget";
 import { loadCategories } from "@/lib/categories";
 import { fetchAll } from "@/lib/data";
 import DonutLabels from "@/components/donut-labels";
 import PageHeader from "@/components/page-header";
 import { IconChevronLeft, IconChevronRight } from "@/components/icons";
-import BudgetForm from "./budget-form";
 
 type Row = { date: string; type: string; amount: number; created_by: string; category_id: string | null };
 
@@ -27,13 +25,12 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
 
   const { supabase, householdId, members } = await requireHousehold();
 
-  const [rows, tree, budget] = await Promise.all([
+  const [rows, tree] = await Promise.all([
     fetchAll<Row>((from, to) =>
       supabase.from("transactions").select("date, type, amount, created_by, category_id")
         .eq("household_id", householdId).in("type", ["income", "expense"])
         .gte("date", trendStart).lt("date", end).order("date").range(from, to) as never),
     loadCategories(supabase, householdId),
-    loadBudgets(supabase, householdId, start),
   ]);
 
   // 6개월 추이
@@ -64,9 +61,6 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
     entry.subs.set(subKey, (entry.subs.get(subKey) ?? 0) + t.amount);
     majors.set(key, entry);
   }
-  for (const [id] of budget.byCategory) {
-    if (!majors.has(id) && tree.byId.get(id) && !tree.byId.get(id)!.parent_id) majors.set(id, { amount: 0, subs: new Map() });
-  }
   const majorRows = [...majors.entries()].sort((a, b) => b[1].amount - a[1].amount);
 
   const donutBg = donutGradient(majorRows.map(([, v]) => v.amount));
@@ -75,8 +69,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   for (const t of expenses) byPerson.set(t.created_by, (byPerson.get(t.created_by) ?? 0) + t.amount);
   const nicknameOf = new Map(members.map((m) => [m.user_id, m.nickname]));
   const personRows = [...byPerson.entries()].sort((a, b) => b[1] - a[1]);
-
-  const budgetFromOtherMonth = budget.month && budget.month.slice(0, 7) !== month;
+  const left = income - totalExpense;
 
   return (
     <>
@@ -89,11 +82,9 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
         <div className="stat"><div className="label">수입</div><div className="value income">{shortWon(income)}</div><div className="foot">{won(income)}</div></div>
         <div className="stat"><div className="label">지출</div><div className="value expense">{shortWon(totalExpense)}</div><div className="foot">{won(totalExpense)}</div></div>
         <div className="stat">
-          <div className="label">예산 대비</div>
-          <div className={`value${budget.total && totalExpense > budget.total ? " expense" : ""}`}>
-            {budget.total ? `${Math.round((totalExpense / budget.total) * 100)}%` : "-"}
-          </div>
-          <div className="foot">{budget.total ? `예산 ${shortWon(budget.total)}` : "예산 없음"}</div>
+          <div className="label">남은 돈</div>
+          <div className={`value${left < 0 ? " expense" : ""}`}>{shortWon(left)}</div>
+          <div className="foot">수입 − 지출</div>
         </div>
       </div>
 
@@ -141,7 +132,6 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
             {majorRows.length === 0 && <div className="empty">이 달의 지출이 없어요.</div>}
             {majorRows.map(([id, v], i) => {
               const c = tree.byId.get(id);
-              const limit = id ? budget.byCategory.get(id) : undefined;
               const subs = [...v.subs.entries()].sort((a, b) => b[1] - a[1]);
               return (
                 <details key={id || "none"} className="disclosure">
@@ -149,14 +139,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                     <span className="ico" style={{ background: tintBg(c?.color) }}>{c?.icon || "🧾"}</span>
                     <span className="cell-main">
                       <div className="cell-title">{c?.name ?? "미분류"} <span className="muted">{totalExpense ? Math.round((v.amount / totalExpense) * 100) : 0}%</span></div>
-                      {limit !== undefined ? (
-                        <>
-                          <div className={`bar${v.amount > limit ? " over" : ""}`}><span style={{ width: `${Math.min(100, (v.amount / limit) * 100)}%` }} /></div>
-                          <div className={`cell-sub${v.amount > limit ? " expense" : ""}`}>예산 {won(limit)} · {v.amount > limit ? `${won(v.amount - limit)} 초과` : `${won(limit - v.amount)} 남음`}</div>
-                        </>
-                      ) : (
-                        <div className="bar"><span style={{ width: `${majorRows[0][1].amount ? (v.amount / majorRows[0][1].amount) * 100 : 0}%`, background: pastelAt(i) }} /></div>
-                      )}
+                      <div className="bar"><span style={{ width: `${majorRows[0][1].amount ? (v.amount / majorRows[0][1].amount) * 100 : 0}%`, background: pastelAt(i) }} /></div>
                     </span>
                     <span className="cell-value">{won(v.amount)}</span>
                   </summary>
@@ -189,20 +172,6 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
             </div>
           </section>
         )}
-
-        <section className="span-2" id="budget">
-          <div className="section-title"><span>{monthLabel(month)} 예산</span></div>
-          {budgetFromOtherMonth && (
-            <p className="section-foot" style={{ paddingTop: 0, paddingBottom: 8 }}>지금은 {monthLabel(budget.month!.slice(0, 7))} 예산이 이어서 적용 중이에요. 저장하면 이 달 예산이 따로 생겨요.</p>
-          )}
-          <BudgetForm
-            key={`${month}-${budget.month ?? "none"}`}
-            month={month}
-            categories={tree.majors("expense").map(({ id, name, color, icon }) => ({ id, name, color, icon }))}
-            total={budget.total}
-            byCategory={Object.fromEntries(budget.byCategory)}
-          />
-        </section>
       </div>
     </>
   );
