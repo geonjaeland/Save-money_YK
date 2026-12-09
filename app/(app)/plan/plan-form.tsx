@@ -45,12 +45,10 @@ export default function PlanForm({ members, categories, initial, thisMonth }: {
             <label htmlFor="category_id">분류</label>
             <select id="category_id" name="category_id" defaultValue={initial?.category_id ?? ""}>
               <option value="">미분류</option>
-              {categories.map((c) => (
-                <optgroup key={c.id} label={`${c.icon} ${c.name}`}>
-                  <option value={c.id}>{c.name}</option>
-                  {c.subs.map((s) => <option key={s.id} value={s.id}>{c.name} › {s.name}</option>)}
-                </optgroup>
-              ))}
+              {categories.flatMap((c) => [
+                <option key={c.id} value={c.id}>{`${c.icon} ${c.name}`.trim()}</option>,
+                ...c.subs.map((s) => <option key={s.id} value={s.id}>{`　└ ${s.name}`}</option>),
+              ])}
             </select>
           </div>
           <div className="field amount-field">
