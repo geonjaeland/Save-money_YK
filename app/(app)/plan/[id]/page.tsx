@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireHousehold } from "@/lib/household";
 import { UUID } from "@/lib/data";
 import { won, todayKST } from "@/lib/format";
-import { PLAN_COLUMNS, periodLabel, planStatus, type Plan } from "@/lib/plans";
+import { PLAN_COLUMNS, periodLabel, planStatus, loadPlanCategories, categoryOptions, type Plan } from "@/lib/plans";
 import PageHeader from "@/components/page-header";
 import CopyButton from "../copy-button";
 import PlanForm from "../plan-form";
@@ -12,7 +12,11 @@ export default async function PlanDetailPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const { supabase, householdId, members } = await requireHousehold();
-  const { data } = await supabase.from("plans").select(PLAN_COLUMNS).eq("household_id", householdId).eq("id", id).maybeSingle();
+  const [{ data }, tree] = await Promise.all([
+    supabase.from("plans").select(PLAN_COLUMNS).eq("household_id", householdId).eq("id", id).maybeSingle(),
+    loadPlanCategories(supabase, householdId),
+  ]);
+  const categoryOpts = categoryOptions(tree);
   if (!data) notFound();
   const p = data as Plan;
   const month = todayKST().slice(0, 7);
@@ -22,7 +26,7 @@ export default async function PlanDetailPage({ params }: { params: Promise<{ id:
 
   return (
     <div className="narrow">
-      <PageHeader title={p.name} sub={`${who} · ${status === "ended" ? "끝남" : status === "upcoming" ? "예정" : "진행 중"}`} back="/plan" backLabel="계획" refresh={false} />
+      <PageHeader title={p.name} sub={`${who} · ${tree.label(p.category_id)} · ${status === "ended" ? "끝남" : status === "upcoming" ? "예정" : "진행 중"}`} back="/plan" backLabel="계획" refresh={false} />
 
       <div className="card hero section">
         <div className="label">매달 {p.pay_day ? (p.pay_day === 31 ? "말일" : `${p.pay_day}일`) : ""} 내는 금액</div>
@@ -60,7 +64,7 @@ export default async function PlanDetailPage({ params }: { params: Promise<{ id:
       )}
 
       <div className="section-title" style={{ marginTop: 8 }}><span>수정</span></div>
-      <PlanForm members={members} initial={p} thisMonth={month} />
+      <PlanForm members={members} categories={categoryOpts} initial={p} thisMonth={month} />
     </div>
   );
 }

@@ -14,7 +14,9 @@ export type TreeActions = {
   update: (id: string, name: string, icon: string, color: string) => R;
   remove: (id: string) => R;
   move: (id: string, dir: -1 | 1) => R;
+  reparent?: (id: string, parentId: string) => R; // 있으면 소분류를 다른 대분류로 옮길 수 있음
 };
+type Parent = { id: string; name: string };
 
 export default function TreeEditor({
   majors,
@@ -34,7 +36,8 @@ export default function TreeEditor({
             {m.extra}
             {m.subs.map((s, j) => (
               <div key={s.id}>
-                <Row node={s} actions={actions} styled={false} first={j === 0} last={j === m.subs.length - 1} />
+                <Row node={s} actions={actions} styled={false} first={j === 0} last={j === m.subs.length - 1}
+                  parentId={m.id} parents={majors.map((x) => ({ id: x.id, name: x.name }))} />
                 {s.extra}
               </div>
             ))}
@@ -46,10 +49,13 @@ export default function TreeEditor({
   );
 }
 
-function Row({ node, major, actions, styled, first, last }: {
+function Row({ node, major, actions, styled, first, last, parentId, parents }: {
   node: TreeNode; major?: boolean; actions: TreeActions; styled: boolean; first: boolean; last: boolean;
+  parentId?: string; parents?: Parent[];
 }) {
   const [editing, setEditing] = useState(false);
+  const [parent, setParent] = useState(parentId ?? "");
+  const canReparent = !major && !!actions.reparent && !!parents && parents.length > 1;
   const [name, setName] = useState(node.name);
   const [icon, setIcon] = useState(node.icon ?? "");
   const [color, setColor] = useState(node.color ?? "#8E8E93");
@@ -85,15 +91,27 @@ function Row({ node, major, actions, styled, first, last }: {
         </>
       )}
       <input className="input" style={{ flex: 1, minWidth: 120, height: 38 }} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} aria-label="이름" autoFocus />
+      {canReparent && (
+        <label className="row" style={{ width: "100%", gap: 8, fontSize: 14, color: "var(--label-2)" }}>
+          대분류
+          <select className="input" style={{ flex: 1, height: 38 }} value={parent} onChange={(e) => setParent(e.target.value)}>
+            {parents!.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+      )}
       <div className="row" style={{ width: "100%", justifyContent: "flex-end", gap: 2 }}>
         <button type="button" className="text-btn" disabled={pending || first} onClick={() => run(() => actions.move(node.id, -1))} aria-label="위로">▲</button>
         <button type="button" className="text-btn" disabled={pending || last} onClick={() => run(() => actions.move(node.id, 1))} aria-label="아래로">▼</button>
         <button type="button" className="text-btn danger" disabled={pending} onClick={() => {
           if (confirm(node.confirm)) run(() => actions.remove(node.id));
         }}>삭제</button>
-        <button type="button" className="text-btn" disabled={pending} onClick={() => { setEditing(false); setName(node.name); setIcon(node.icon ?? ""); setColor(node.color ?? "#8E8E93"); setError(""); }}>취소</button>
+        <button type="button" className="text-btn" disabled={pending} onClick={() => { setEditing(false); setName(node.name); setIcon(node.icon ?? ""); setColor(node.color ?? "#8E8E93"); setParent(parentId ?? ""); setError(""); }}>취소</button>
         <button type="button" className="text-btn" style={{ fontWeight: 800 }} disabled={pending || !name.trim()}
-          onClick={() => run(() => actions.update(node.id, name, icon, color), () => setEditing(false))}>
+          onClick={() => run(async () => {
+            const r = await actions.update(node.id, name, icon, color);
+            if (r?.error || !canReparent || parent === parentId) return r;
+            return actions.reparent!(node.id, parent);
+          }, () => setEditing(false))}>
           {pending ? "…" : "저장"}
         </button>
       </div>

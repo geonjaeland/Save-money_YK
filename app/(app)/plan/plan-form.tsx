@@ -1,13 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 import { savePlan, deletePlan, type PlanState } from "./actions";
 import { commaDigits } from "@/lib/format";
 import type { Plan } from "@/lib/plans";
 
 type MemberOpt = { user_id: string; nickname: string };
+export type CategoryOpt = { id: string; name: string; icon: string; subs: { id: string; name: string }[] };
 
-export default function PlanForm({ members, initial, thisMonth }: { members: MemberOpt[]; initial?: Plan; thisMonth: string }) {
+export default function PlanForm({ members, categories, initial, thisMonth }: {
+  members: MemberOpt[]; categories: CategoryOpt[]; initial?: Plan; thisMonth: string;
+}) {
   const [state, action, pending] = useActionState<PlanState, FormData>(savePlan, {});
   const [member, setMember] = useState(initial ? initial.member_id ?? "" : members[0]?.user_id ?? "");
   const [forever, setForever] = useState(initial ? !initial.end_month : false);
@@ -37,6 +41,18 @@ export default function PlanForm({ members, initial, thisMonth }: { members: Mem
             <label htmlFor="name">항목</label>
             <input id="name" name="name" required maxLength={30} placeholder="예: 생활비, 적금, 보험" defaultValue={initial?.name ?? ""} />
           </div>
+          <div className="field">
+            <label htmlFor="category_id">분류</label>
+            <select id="category_id" name="category_id" defaultValue={initial?.category_id ?? ""}>
+              <option value="">미분류</option>
+              {categories.map((c) => (
+                <optgroup key={c.id} label={`${c.icon} ${c.name}`}>
+                  <option value={c.id}>{c.name}</option>
+                  {c.subs.map((s) => <option key={s.id} value={s.id}>{c.name} › {s.name}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </div>
           <div className="field amount-field">
             <label htmlFor="amount">매달 금액</label>
             <input id="amount" name="amount" inputMode="numeric" placeholder="0" value={amount} onChange={(e) => setAmount(commaDigits(e.target.value))} required />
@@ -52,6 +68,8 @@ export default function PlanForm({ members, initial, thisMonth }: { members: Mem
             </select>
           </div>
         </div>
+
+        <p className="section-foot" style={{ paddingTop: 0 }}>분류는 <Link href="/plan/categories">계획 분류</Link>에서 추가·수정할 수 있어요.</p>
 
         <div className="section-title"><span>입금 계좌</span></div>
         <div className="form-list section">
