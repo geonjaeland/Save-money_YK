@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { requireHousehold } from "@/lib/household";
 import { won, shortWon, todayKST } from "@/lib/format";
-import { pastelAt, soft } from "@/lib/colors";
+import { pastelAt, soft, tintBg } from "@/lib/colors";
 import { loadPlans, loadPlanCategories, planStatus, periodLabel, type Plan } from "@/lib/plans";
 import PageHeader from "@/components/page-header";
 import { IconPlus, IconChevronRight, IconFolder } from "@/components/icons";
@@ -35,12 +35,36 @@ export default async function PlanPage() {
     return { ...who, color: pastelAt(i), list, sum: list.reduce((s, p) => s + p.amount, 0) };
   }).filter((x) => x.list.length > 0);
 
+  // 대분류별로 묶기: 왼쪽에 대분류 칸, 오른쪽에 항목들 (표처럼)
+  const grouped = (list: Plan[], base: number, color?: string) => {
+    const order = [...tree.majors.map((m) => m.id), ""];
+    const groups = order.map((key) => ({ key, items: list.filter((p) => (tree.majorOf(p.category_id)?.id ?? "") === key) }))
+      .filter((g) => g.items.length > 0);
+    return (
+      <div className="list">
+        {groups.map((g) => {
+          const m = g.key ? tree.byId.get(g.key) : undefined;
+          const sum = g.items.reduce((s, p) => s + p.amount, 0);
+          return (
+            <div key={g.key || "none"} className="plan-group">
+              <div className="plan-cat" style={{ background: m ? tintBg(m.color) : "rgba(160, 167, 184, 0.14)" }}>
+                <span className="plan-cat-btn" style={{ background: m ? soft(m.color, 45) : "rgba(160, 167, 184, 0.35)" }}>{m ? `${m.icon} ${m.name}`.trim() : "미분류"}</span>
+                <small>{shortWon(sum)}</small>
+              </div>
+              <div className="plan-items">{g.items.map((p) => item(p, base, color))}</div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
   const item = (p: Plan, base: number, color?: string) => (
     <Link key={p.id} href={`/plan/${p.id}`} className="cell">
       <span className="cell-main">
         <div className="cell-title">{p.name}{base > 0 && <span className="muted" style={{ marginLeft: 6, fontSize: 13 }}>{pct(p.amount, base)}%</span>}</div>
         <div className="cell-sub">
-          {[tree.label(p.category_id), p.pay_day ? (p.pay_day === 31 ? "매달 말일" : `매달 ${p.pay_day}일`) : "", periodLabel(p, month), p.bank ? `${p.bank} ${p.account_number ?? ""}`.trim() : ""].filter(Boolean).join(" · ")}
+          {[p.category_id && tree.majorOf(p.category_id)?.id !== p.category_id ? tree.byId.get(p.category_id!)?.name : "", p.pay_day ? (p.pay_day === 31 ? "매달 말일" : `매달 ${p.pay_day}일`) : "", periodLabel(p, month), p.bank ? `${p.bank} ${p.account_number ?? ""}`.trim() : ""].filter(Boolean).join(" · ")}
         </div>
         {color && base > 0 && <div className="bar"><span style={{ width: `${(p.amount / base) * 100}%`, background: color }} /></div>}
       </span>
@@ -57,7 +81,6 @@ export default async function PlanPage() {
       </PageHeader>
 
       <div className="card hero section">
-        <div className="label">이번 달 내야 할 돈</div>
         <div className="big">{won(total)}</div>
         {total > 0 ? (
           <>
@@ -95,7 +118,7 @@ export default async function PlanPage() {
         {people.map((x) => (
           <section key={x.key || "shared"} className="section">
             <div className="section-title"><span><i className="dot" style={{ background: x.color, marginRight: 6 }} />{x.name} · 월 {won(x.sum)} ({pct(x.sum, total)}%)</span></div>
-            <div className="list">{x.list.map((p) => item(p, x.sum, x.color))}</div>
+            {grouped(x.list, x.sum, x.color)}
           </section>
         ))}
       </div>
@@ -103,13 +126,13 @@ export default async function PlanPage() {
       {upcoming.length > 0 && (
         <section className="section">
           <div className="section-title"><span>예정된 계획</span></div>
-          <div className="list">{upcoming.map((p) => item(p, 0))}</div>
+          {grouped(upcoming, 0)}
         </section>
       )}
       {ended.length > 0 && (
         <details className="section">
           <summary className="section-title" style={{ cursor: "pointer" }}><span>끝난 계획 {ended.length}개</span></summary>
-          <div className="list">{ended.map((p) => item(p, 0))}</div>
+          {grouped(ended, 0)}
         </details>
       )}
 
