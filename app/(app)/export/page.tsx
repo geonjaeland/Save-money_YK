@@ -1,12 +1,11 @@
-// 기간별 사용 내역 다운로드 (엑셀에서 열리는 CSV)
-import Link from "next/link";
+// 백업: 기간별 내역(CSV) · 가계부 전체(JSON) 를 기기에 받거나 구글 드라이브에 올리기
 import { requireHousehold } from "@/lib/household";
 import { todayKST, monthRange } from "@/lib/format";
 import PageHeader from "@/components/page-header";
 import ExportForm from "./export-form";
 
 export default async function ExportPage() {
-  await requireHousehold();
+  const { user } = await requireHousehold();
   const today = todayKST();
   const month = today.slice(0, 7);
   const { prev } = monthRange(month);
@@ -25,11 +24,11 @@ export default async function ExportPage() {
 
   return (
     <div className="narrow">
-      <PageHeader title="내보내기" sub="기간별 사용 내역 다운로드" refresh={false} />
-      <ExportForm presets={presets} />
+      <PageHeader title="백업" sub="파일로 받거나 구글 드라이브에 보관" refresh={false} />
+      <ExportForm presets={presets} email={user.email} />
       <p className="section-foot">
-        엑셀·구글 시트에서 바로 열 수 있는 CSV 파일로 받아요. 열: 날짜, 구분, 대분류, 소분류, 금액, 결제수단, 받는 계좌, 메모, 작성자.
-        자산 현황은 <Link href="/assets">자산</Link> 화면에서 볼 수 있어요.
+        CSV 는 엑셀·구글 시트에서 바로 열 수 있어요. JSON 은 가계부 전체를 담은 보관용 파일이에요.
+        JSON 에는 계획에 적어 둔 계좌번호도 들어 있으니 다른 사람에게 보내지 마세요.
       </p>
     </div>
   );
