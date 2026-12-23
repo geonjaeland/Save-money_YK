@@ -12,7 +12,7 @@ const LINKS = [
   { href: "/assets/groups", icon: "🗂️", color: "#007AFF", label: "자산 분류", sub: "은행 · 카드 · 저축 · 투자 · 대출" },
   { href: "/assets", icon: "🏦", color: "#5856D6", label: "계좌 · 카드", sub: "추가 · 수정 · 삭제 · 이체" },
   { href: "/recurring", icon: "🔁", color: "#FF9500", label: "반복 내역", sub: "월 반복 지출 · 수입 · 자동 이체" },
-  { href: "/export", icon: "⬇️", color: "#30B0C7", label: "백업하기", sub: "CSV · JSON 받기, 구글 드라이브에 올리기" },
+  { href: "/export", icon: "⬇️", color: "#30B0C7", label: "백업하기", sub: "CSV · JSON 파일로 저장하거나 보내기" },
 ];
 
 export default async function SettingsPage() {

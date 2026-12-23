@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildTree, type Category } from "@/lib/categories";
 import { fetchAll, type Tx } from "@/lib/data";
 import { todayKST } from "@/lib/format";
+import { csvName, jsonName, zipName } from "@/lib/backup-names";
 
 export type BackupFormat = "csv" | "json" | "both";
 export type BackupRequest = { format: BackupFormat; from: string; to: string; type: string };
@@ -69,7 +70,7 @@ async function csvFile(supabase: SupabaseClient, hid: string, { from, to, type }
     ].join(","));
   }
   return {
-    name: `가계부_${from}_${to}.csv`,
+    name: csvName(from, to),
     asciiName: `household_${from}_${to}.csv`,
     mime: "text/csv",
     body: Buffer.from("\uFEFF" + lines.join("\r\n") + "\r\n", "utf8"), // BOM: 엑셀에서 한글이 깨지지 않게
@@ -90,7 +91,7 @@ async function jsonFile(supabase: SupabaseClient, hid: string): Promise<BackupFi
     household, members, ...Object.fromEntries(names.map((n, i) => [n, rows[i]])),
   };
   const day = todayKST();
-  return { name: `가계부_전체백업_${day}.json`, asciiName: `household_backup_${day}.json`, mime: "application/json", body: Buffer.from(JSON.stringify(data, null, 1), "utf8") };
+  return { name: jsonName(day), asciiName: `household_backup_${day}.json`, mime: "application/json", body: Buffer.from(JSON.stringify(data, null, 1), "utf8") };
 }
 
 export function buildBackup(supabase: SupabaseClient, hid: string, req: BackupRequest): Promise<BackupFile[]> {
@@ -101,7 +102,7 @@ export function buildBackup(supabase: SupabaseClient, hid: string, req: BackupRe
 }
 
 // 파일 여러 개 → ZIP 하나 (휴대폰 브라우저는 파일 두 개를 한꺼번에 못 받는 경우가 많음)
-export function zipFiles(files: BackupFile[]): BackupFile {
+export function zipFiles(files: BackupFile[], { from, to }: BackupRequest): BackupFile {
   const parts: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;
@@ -132,8 +133,7 @@ export function zipFiles(files: BackupFile[]): BackupFile {
   end.writeUInt16LE(files.length, 10);
   end.writeUInt32LE(dir.length, 12);
   end.writeUInt32LE(offset, 16);
-  const day = todayKST();
-  return { name: `가계부_백업_${day}.zip`, asciiName: `household_backup_${day}.zip`, mime: "application/zip", body: Buffer.concat([...parts, dir, end]) };
+  return { name: zipName(from, to), asciiName: `household_backup_${from}_${to}.zip`, mime: "application/zip", body: Buffer.concat([...parts, dir, end]) };
 }
 
 // 로그인한 사람의 가계부 id
