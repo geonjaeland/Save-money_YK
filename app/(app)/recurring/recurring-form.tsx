@@ -6,7 +6,7 @@ import { commaDigits } from "@/lib/format";
 import type { Category } from "@/lib/categories";
 import { CategoryPicker, AccountOptions, type AccountOption } from "@/components/pickers";
 import { useFormGuard, filled, hasAmount } from "@/components/form-guard";
-import { resumeMonths, addMonths } from "@/lib/recurring";
+import { resumeMonths, addMonths, firstPending, isFinished } from "@/lib/recurring";
 import { ResumePicker } from "./resume-picker";
 
 type TxType = "expense" | "income" | "transfer";
@@ -48,13 +48,14 @@ export default function RecurringForm({
   const [toAccountId, setToAccountId] = useState(initial?.to_account_id ?? preset?.to ?? "");
   const [active, setActive] = useState(initial?.active ?? true);
   const thisMonth = today.slice(0, 7);
-  // 꺼 둔 것을 켤 때: 어느 달부터 (끝나는 달은 이 화면에서 함께 고칠 수 있어 여기서는 제한하지 않음)
+  // 꺼 둔 것을 켜거나, 이미 끝난 것의 끝나는 달을 늘릴 때: 어느 달부터 기록할지
   const [picked, setPicked] = useState("");
   const [day, setDay] = useState(String(initial?.day_of_month ?? 25));
   const [startMonth, setStartMonth] = useState(initial?.start_month.slice(0, 7) ?? thisMonth);
   const [endMonth, setEndMonth] = useState(initial?.end_month?.slice(0, 7) ?? "");
-  const resuming = !!initial && !initial.active && active;
   const rule = { last_month: initial?.last_month ?? null, start_month: startMonth || thisMonth, end_month: endMonth || null, day_of_month: Number(day) };
+  const extended = !!initial && isFinished(initial) && !isFinished(rule) && firstPending(rule) <= thisMonth;
+  const resuming = !!initial && active && (!initial.active || extended);
   const months = resuming ? resumeMonths(rule, thisMonth) : [];
   const resume = months.includes(picked) ? picked : months.includes(thisMonth) ? thisMonth : months[0] ?? "";
   const guard = useFormGuard(action, (fd) => [
@@ -142,7 +143,7 @@ export default function RecurringForm({
 
       {resuming && (
         <div className="section">
-          <div className="section-title"><span>다시 켜기: 어느 달부터 기록할까요?</span></div>
+          <div className="section-title"><span>{initial?.active ? "끝난 반복 이어 가기" : "다시 켜기"}: 어느 달부터 기록할까요?</span></div>
           <input type="hidden" name="resume_month" value={resume} />
           {months.length > 0
             ? <ResumePicker id="resume" rule={rule} months={months} value={resume} onChange={setPicked} today={today} />
