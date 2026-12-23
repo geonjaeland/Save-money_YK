@@ -1,76 +1,73 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { csvName, jsonName, zipName } from "@/lib/backup-names";
 
-const RESUME_KEY = "driveBackup"; // 구글 연결을 다녀온 뒤 이어서 올릴 내용
-type Payload = { format: string; from: string; to: string; type: string };
-type DriveState = { busy?: string; error?: string; done?: { names: string[]; folderUrl: string } };
+type Ready = { key: string; files?: File[]; error?: string };
 
-export default function ExportForm({ today, email }: { today: string; email: string }) {
+export default function ExportForm({ today }: { today: string }) {
   const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(today);
   const [type, setType] = useState("");
   const [csv, setCsv] = useState(true);
   const [json, setJson] = useState(true);
-  const [drive, setDrive] = useState<DriveState>({});
+  const [opened, setOpened] = useState(0); // 창을 연 횟수 (열 때마다 새로 준비), 0 = 닫힘
+  const [canSheet, setCanSheet] = useState(false); // 휴대폰·태블릿의 공유 창을 쓸 수 있는지
+  const [ready, setReady] = useState<Ready>({ key: "" });
+  const [msg, setMsg] = useState<{ ok?: string; error?: string }>({});
   const dialog = useRef<HTMLDialogElement>(null);
-  const resumed = useRef(false);
+  const opens = useRef(0);
 
   const format = csv && json ? "both" : csv ? "csv" : json ? "json" : "";
   const badPeriod = !from || !to || to < from;
-  const payload: Payload = { format, from, to, type };
-  const problem = !format ? "CSV 와 JSON 중 하나 이상 골라 주세요." : csv && badPeriod ? "CSV 기간을 확인해 주세요." : "";
+  const problem = !format ? "CSV 와 JSON 중 하나 이상 골라 주세요." : csv && badPeriod ? "기간을 확인해 주세요." : "";
+  const url = (f: string) => `/api/export?${new URLSearchParams({ format: f, from, to, type })}`;
+  const key = opened && canSheet && !problem ? `${opened}|${format}|${from}|${to}|${type}` : "";
+  const current = ready.key === key ? ready : null;
 
-  async function connect(p: Payload) {
-    setDrive({ busy: "구글로 이동하는 중…" });
-    sessionStorage.setItem(RESUME_KEY, JSON.stringify(p));
-    document.cookie = `drive_connect=1; path=/; max-age=600; samesite=lax${location.protocol === "https:" ? "; secure" : ""}`;
-    const { error } = await createClient().auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${location.origin}/auth/callback`,
-        scopes: "https://www.googleapis.com/auth/drive.file",
-        queryParams: email ? { login_hint: email } : undefined,
-      },
-    });
-    if (error) setDrive({ error: error.message });
-  }
-
-  async function upload(p: Payload, mayConnect: boolean) {
-    setDrive({ busy: "드라이브에 올리는 중…" });
-    try {
-      const res = await fetch("/api/backup/drive", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
-      if (res.redirected) return setDrive({ error: "로그인이 끝났어요. 다시 로그인해 주세요." });
-      const r = await res.json();
-      if (r.connect) return mayConnect ? connect(p) : setDrive({ error: "구글 드라이브에 연결하지 못했어요. 다시 해 주세요." });
-      setDrive(r.error ? { error: r.error } : { done: r });
-    } catch {
-      setDrive({ error: "올리지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요." });
-    }
-  }
-
-  // 구글 연결을 마치고 돌아왔을 때: 고른 내용 그대로 이어서 올리기
+  // 컴퓨터는 바로 다운로드가 편하므로 터치 기기에서만 공유 창을 씀
   useEffect(() => {
-    if (resumed.current) return;
-    resumed.current = true;
-    const q = new URLSearchParams(location.search);
-    const failed = q.get("drive_error");
-    if (!failed && q.get("drive") !== "connected") return;
-    history.replaceState(null, "", "/export");
-    const saved = sessionStorage.getItem(RESUME_KEY);
-    sessionStorage.removeItem(RESUME_KEY);
-    dialog.current?.showModal();
-    if (saved) {
-      const p = JSON.parse(saved) as Payload;
-      setFrom(p.from); setTo(p.to); setType(p.type);
-      setCsv(p.format !== "json"); setJson(p.format !== "csv");
-      if (!failed) void upload(p, false);
-    }
-    if (failed) setDrive({ error: `구글 드라이브에 연결하지 못했어요. (${failed})` });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    try {
+      setCanSheet(matchMedia("(pointer: coarse)").matches && !!navigator.canShare?.({ files: [new File(["a"], "a.csv", { type: "text/csv" })] }));
+    } catch {}
   }, []);
+
+  // 공유 창은 누른 직후에만 열 수 있어서 (아이폰), 창이 열려 있는 동안 파일을 미리 받아 둠
+  useEffect(() => {
+    if (!key) return;
+    const stop = new AbortController();
+    const load = async (f: "csv" | "json") => {
+      const res = await fetch(url(f), { signal: stop.signal });
+      if (res.redirected) throw new Error("로그인이 끝났어요. 다시 로그인해 주세요.");
+      if (!res.ok) throw new Error(await res.text());
+      return new File([await res.blob()], f === "csv" ? csvName(from, to) : jsonName(today), { type: f === "csv" ? "text/csv" : "application/json" });
+    };
+    Promise.all([...(csv ? [load("csv")] : []), ...(json ? [load("json")] : [])])
+      .then((files) => setReady({ key, files }))
+      .catch((e: Error) => { if (!stop.signal.aborted) setReady({ key, error: e.message || "파일을 만들지 못했어요. 다시 해 주세요." }); });
+    return () => stop.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  async function save() {
+    setMsg({});
+    const files = current?.files;
+    // 공유 창이 없거나 이 형식을 못 보내는 기기는 바로 다운로드
+    if (!canSheet || (files && !navigator.canShare({ files }))) {
+      location.href = url(format);
+      return;
+    }
+    if (!files) return;
+    try {
+      await navigator.share({ files });
+      setMsg({ ok: "✓ 파일을 보냈어요." });
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") setMsg({ error: "공유 창을 열지 못했어요. 다시 눌러 주세요." }); // AbortError = 그냥 닫음
+    }
+  }
+
+  const waiting = canSheet && !problem && !current;
+  const touch = () => setMsg({});
 
   return (
     <>
@@ -94,45 +91,32 @@ export default function ExportForm({ today, email }: { today: string; email: str
           </select>
         </div>
       </div>
-      <button type="button" className="btn" onClick={() => { setDrive({}); dialog.current?.showModal(); }}>백업하기</button>
+      <button type="button" className="btn" onClick={() => { touch(); setOpened(++opens.current); dialog.current?.showModal(); }}>백업하기</button>
 
-      <dialog ref={dialog} className="sheet" aria-label="백업하기" onCancel={(e) => { if (drive.busy) e.preventDefault(); }}>
+      <dialog ref={dialog} className="sheet" aria-label="백업하기" onClose={() => setOpened(0)}>
         <h2>백업하기</h2>
-        <p className="muted" style={{ margin: "6px 0 0" }}>받을 파일을 골라 주세요. 둘 다 골라도 돼요.</p>
+        <p className="muted" style={{ margin: "6px 0 0" }}>저장할 파일을 골라 주세요. 둘 다 골라도 돼요.</p>
         <div className="form-list">
           <label className="field check">
             <span><strong>CSV</strong><small className="muted">{badPeriod ? "기간을 확인해 주세요" : `엑셀로 보는 내역 · ${from} ~ ${to}`}</small></span>
-            <input type="checkbox" checked={csv} disabled={!!drive.busy} onChange={(e) => { setCsv(e.target.checked); setDrive({}); }} />
+            <input type="checkbox" checked={csv} onChange={(e) => { setCsv(e.target.checked); touch(); }} />
           </label>
           <label className="field check">
             <span><strong>JSON</strong><small className="muted">가계부 전체 보관용 · 모든 기간의 내역·자산·분류·반복·계획</small></span>
-            <input type="checkbox" checked={json} disabled={!!drive.busy} onChange={(e) => { setJson(e.target.checked); setDrive({}); }} />
+            <input type="checkbox" checked={json} onChange={(e) => { setJson(e.target.checked); touch(); }} />
           </label>
         </div>
         {!problem && (
           <p className="muted" style={{ margin: "10px 2px 0", wordBreak: "break-all" }}>
             파일 이름<br />
-            {format === "both" && <>{zipName(from, to)} (기기에 받을 때)<br /></>}
-            {csv && <>{csvName(from, to)}<br /></>}
-            {json && jsonName(today)}
+            {format === "both" && !canSheet ? zipName(from, to) : <>{csv && <>{csvName(from, to)}<br /></>}{json && jsonName(today)}</>}
           </p>
         )}
-        {problem && <p className="error">{problem}</p>}
-        {drive.error && <p className="error" role="alert">{drive.error}</p>}
-        {drive.done && (
-          <p className="success" role="status">
-            ✓ 드라이브의 ‘가계부 백업’ 폴더에 {drive.done.names.length}개를 올렸어요.{" "}
-            <a href={drive.done.folderUrl} target="_blank" rel="noreferrer">폴더 열기</a>
-          </p>
-        )}
-        <div className="stack" style={{ gap: 0, marginTop: 8 }}>
-          <button type="button" className="btn" disabled={!!problem || !!drive.busy} onClick={() => { location.href = `/api/export?${new URLSearchParams(payload)}`; }}>
-            이 기기에 받기{format === "both" ? " (ZIP)" : ""}
-          </button>
-          <button type="button" className="btn secondary" disabled={!!problem || !!drive.busy} onClick={() => upload(payload, true)}>
-            {drive.busy ?? "구글 드라이브에 올리기"}
-          </button>
-          <button type="button" className="text-btn" style={{ marginTop: 10 }} disabled={!!drive.busy} onClick={() => dialog.current?.close()}>닫기</button>
+        {(problem || current?.error || msg.error) && <p className="error" role="alert">{problem || current?.error || msg.error}</p>}
+        {msg.ok && <p className="success" role="status">{msg.ok}</p>}
+        <div className="btn-row">
+          <button type="button" className="btn secondary" onClick={() => dialog.current?.close()}>닫기</button>
+          <button type="button" className="btn" disabled={!!problem || waiting || !!current?.error} onClick={save}>{waiting ? "준비 중…" : "저장하기"}</button>
         </div>
       </dialog>
     </>
