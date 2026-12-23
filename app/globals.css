@@ -479,3 +479,14 @@ a.cell:active, button.cell:active { background: var(--tint-soft); }
 .plan-items { min-width: 0; }
 .plan-items .cell { padding-left: 12px; }
 @media (max-width: 420px) { .plan-group { grid-template-columns: 78px 1fr; } .plan-cat-btn { padding: 4px 8px; font-size: 12px; } }
+
+/* 빠진 입력칸 표시 */
+.field:has([data-missing]) { box-shadow: inset 3px 0 0 var(--red); }
+.field:has([data-missing]) > label, .field:has([data-missing]) > .field-label { color: var(--red); }
+
+/* 가운데 뜨는 작은 창 */
+.sheet { width: min(400px, calc(100vw - 32px)); padding: 20px; border: none; border-radius: var(--radius); background: var(--card-solid); color: var(--label); box-shadow: 0 20px 60px rgba(31, 35, 48, 0.25); }
+.sheet::backdrop { background: rgba(31, 35, 48, 0.35); }
+.sheet h2 { font-size: 18px; }
+.sheet .form-list { margin-top: 12px; background: var(--fill); }
+.sheet .btn-row { margin-top: 16px; }
