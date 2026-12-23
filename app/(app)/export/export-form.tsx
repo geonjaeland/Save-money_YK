@@ -2,14 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { csvName, jsonName, zipName } from "@/lib/backup-names";
 
 const RESUME_KEY = "driveBackup"; // 구글 연결을 다녀온 뒤 이어서 올릴 내용
 type Payload = { format: string; from: string; to: string; type: string };
 type DriveState = { busy?: string; error?: string; done?: { names: string[]; folderUrl: string } };
 
-export default function ExportForm({ presets, email }: { presets: { label: string; from: string; to: string }[]; email: string }) {
-  const [from, setFrom] = useState(presets[0].from);
-  const [to, setTo] = useState(presets[0].to);
+export default function ExportForm({ today, email }: { today: string; email: string }) {
+  const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
+  const [to, setTo] = useState(today);
   const [type, setType] = useState("");
   const [csv, setCsv] = useState(true);
   const [json, setJson] = useState(true);
@@ -73,14 +74,7 @@ export default function ExportForm({ presets, email }: { presets: { label: strin
 
   return (
     <>
-      <div className="section-title"><span>내역 기간 (CSV)</span></div>
-      <div className="chips section">
-        {presets.map((p) => (
-          <button key={p.label} type="button" className={`chip${from === p.from && to === p.to ? " active" : ""}`} onClick={() => { setFrom(p.from); setTo(p.to); }}>
-            {p.label}
-          </button>
-        ))}
-      </div>
+      <div className="section-title"><span>백업할 기간</span></div>
       <div className="form-list section">
         <div className="field">
           <label htmlFor="from">시작일</label>
@@ -107,7 +101,7 @@ export default function ExportForm({ presets, email }: { presets: { label: strin
         <p className="muted" style={{ margin: "6px 0 0" }}>받을 파일을 골라 주세요. 둘 다 골라도 돼요.</p>
         <div className="form-list">
           <label className="field check">
-            <span><strong>CSV</strong><small className="muted">엑셀로 보는 내역 · {badPeriod ? "기간 확인 필요" : `${from} ~ ${to}`}</small></span>
+            <span><strong>CSV</strong><small className="muted">{badPeriod ? "기간을 확인해 주세요" : `엑셀로 보는 내역 · ${from} ~ ${to}`}</small></span>
             <input type="checkbox" checked={csv} disabled={!!drive.busy} onChange={(e) => { setCsv(e.target.checked); setDrive({}); }} />
           </label>
           <label className="field check">
@@ -115,6 +109,14 @@ export default function ExportForm({ presets, email }: { presets: { label: strin
             <input type="checkbox" checked={json} disabled={!!drive.busy} onChange={(e) => { setJson(e.target.checked); setDrive({}); }} />
           </label>
         </div>
+        {!problem && (
+          <p className="muted" style={{ margin: "10px 2px 0", wordBreak: "break-all" }}>
+            파일 이름<br />
+            {format === "both" && <>{zipName(from, to)} (기기에 받을 때)<br /></>}
+            {csv && <>{csvName(from, to)}<br /></>}
+            {json && jsonName(today)}
+          </p>
+        )}
         {problem && <p className="error">{problem}</p>}
         {drive.error && <p className="error" role="alert">{drive.error}</p>}
         {drive.done && (

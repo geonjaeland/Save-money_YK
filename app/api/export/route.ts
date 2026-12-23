@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const files = await buildBackup(supabase, who.hid, req);
-    const file = files.length > 1 ? zipFiles(files) : files[0];
+    const file = files.length > 1 ? zipFiles(files, req) : files[0];
     return new NextResponse(new Uint8Array(file.body), {
       headers: {
         "Content-Type": file.mime === "text/csv" ? "text/csv; charset=utf-8" : file.mime,
