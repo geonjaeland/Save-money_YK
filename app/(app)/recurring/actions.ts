@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireHousehold } from "@/lib/household";
 import { UUID } from "@/lib/data";
-import { addMonths, firstPending } from "@/lib/recurring";
+import { todayKST } from "@/lib/format";
+import { addMonths, firstPending, isFinished } from "@/lib/recurring";
 
 export type RecurringState = { error?: string };
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -62,14 +63,16 @@ export async function saveRecurring(_prev: RecurringState, fd: FormData): Promis
 
   if (id) {
     // 이미 기록된 달은 다시 만들지 않음 (last_month 유지) — 고친 내용은 다음 달부터 적용
-    const { data: before } = await supabase.from("recurring_rules").select("active, last_month").eq("id", id).eq("household_id", householdId).maybeSingle();
+    const { data: before } = await supabase.from("recurring_rules").select("active, last_month, start_month, end_month").eq("id", id).eq("household_id", householdId).maybeSingle();
     if (!before) return { error: "이미 지워졌어요." };
-    // 꺼 둔 것을 다시 켜면 고른 달부터 (그 전 달은 건너뜀)
+    // 꺼 둔 것을 다시 켜거나, 이미 끝난 것의 끝나는 달을 늘리면 고른 달부터 (그 전 달은 건너뜀)
+    const after = { last_month: before.last_month, start_month: row.start_month, end_month: row.end_month };
+    const extended = isFinished(before) && !isFinished(after) && firstPending(after) <= todayKST().slice(0, 7);
     let skip: { last_month?: string } = {};
-    if (active && !before.active) {
+    if (active && (!before.active || extended)) {
       const resume = String(fd.get("resume_month") ?? "");
       if (!MONTH.test(resume)) return { error: "어느 달부터 다시 기록할지 골라 주세요." };
-      skip = skipBefore({ last_month: before.last_month, start_month: row.start_month }, resume);
+      skip = skipBefore(after, resume);
     }
     const { error } = await supabase.from("recurring_rules").update({ ...row, ...skip }).eq("id", id).eq("household_id", householdId);
     if (error) return { error: error.message };

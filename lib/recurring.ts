@@ -15,6 +15,11 @@ export function firstPending(r: Pick<ResumeRule, "last_month" | "start_month">) 
   return next > start ? next : start;
 }
 
+// 끝나는 달까지 다 기록해서 이미 끝난 반복인지
+export function isFinished(r: Pick<ResumeRule, "last_month" | "start_month" | "end_month">) {
+  return !!r.end_month && firstPending(r) > r.end_month.slice(0, 7);
+}
+
 // 다시 켤 때 고를 수 있는 달: 기록 안 한 첫 달 ~ 다음 달 (끝나는 달까지만)
 export function resumeMonths(r: ResumeRule, thisMonth: string) {
   const first = firstPending(r);
