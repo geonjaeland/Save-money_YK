@@ -484,3 +484,9 @@ a.cell:active, button.cell:active { background: var(--tint-soft); }
 .sheet h2 { font-size: 18px; }
 .sheet .form-list { margin-top: 12px; background: var(--fill); }
 .sheet .btn-row { margin-top: 16px; }
+
+/* 체크해서 고르는 줄 */
+.field.check { width: 100%; cursor: pointer; }
+.field.check > span { flex: 1; }
+.field.check small { display: block; }
+.field.check input { flex: none; width: 22px; height: 22px; appearance: auto; accent-color: var(--tint); }
